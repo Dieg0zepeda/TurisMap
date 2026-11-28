@@ -1,13 +1,15 @@
 package com.turismap.app.data.repository
 
 import com.turismap.app.components.eliminarArchivoTemporalSubida
-import com.turismap.app.components.getFirebaseFile
+import com.turismap.app.components.logDiagnosticoSubidaFoto
+import com.turismap.app.components.normalizarUrlImagenHttps
+import com.turismap.app.data.cloudinary.CloudinaryUploadException
+import com.turismap.app.data.cloudinary.CloudinaryUploader
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.auth
 import dev.gitlive.firebase.firestore.DocumentSnapshot
 import dev.gitlive.firebase.firestore.FieldValue
 import dev.gitlive.firebase.firestore.firestore
-import dev.gitlive.firebase.storage.storage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,8 +83,8 @@ internal data class UsuarioBDFirestoreDto(
 object UsuarioRepository {
     private const val LIMITE_HISTORIAL_VISITAS = 200
     private const val TAMANO_LOTE_BORRADO = 400
+    private const val MAX_LONGITUD_URL_FOTO = 1024
     private val firestore by lazy { Firebase.firestore }
-    private val storage by lazy { Firebase.storage }
     private val scopeObservacion by lazy {
         CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
@@ -207,8 +209,9 @@ object UsuarioRepository {
         val documento = referencia.get()
 
         if (!documento.exists) {
-            val fotoInicial = fotoUrl?.trim()
-                ?.takeIf(::esUrlFotoHttpsValida)
+            val fotoInicial = fotoUrl
+                ?.let(::normalizarUrlImagenHttps)
+                ?.takeIf { it.length <= MAX_LONGITUD_URL_FOTO }
                 .orEmpty()
             // Esquema cerrado permitido por firestore.rules (sin enviar campos no autorizados como telefono)
             referencia.set(
@@ -225,8 +228,10 @@ object UsuarioRepository {
         } else {
             val usuarioBD = documento.aUsuarioBDSeguro()
 
-            val fotoLimpia = fotoUrl?.trim()
-            if (usuarioBD != null && usuarioBD.fotoPerfil.isBlank() && !fotoLimpia.isNullOrBlank() && esUrlFotoHttpsValida(fotoLimpia)) {
+            val fotoLimpia = fotoUrl
+                ?.let(::normalizarUrlImagenHttps)
+                ?.takeIf { it.length <= MAX_LONGITUD_URL_FOTO }
+            if (usuarioBD != null && usuarioBD.fotoPerfil.isBlank() && !fotoLimpia.isNullOrBlank()) {
                 referencia.update("fotoPerfil" to fotoLimpia)
             }
         }
@@ -269,16 +274,19 @@ object UsuarioRepository {
     }
 
     internal fun esUrlFotoHttpsValida(url: String): Boolean {
-        val urlLimpia = url.trim()
-        if (urlLimpia.isBlank() || urlLimpia.length > 1024) return false
-        if (urlLimpia.any(Char::isWhitespace)) return false
-        if (urlLimpia.startsWith("file://", ignoreCase = true)) return false
-        if (urlLimpia.startsWith("content://", ignoreCase = true)) return false
-        return urlLimpia.startsWith("https://", ignoreCase = true)
+        val urlNormalizada = normalizarUrlImagenHttps(url) ?: return false
+        return urlNormalizada.length <= MAX_LONGITUD_URL_FOTO
     }
 
+    /**
+     * Sube la imagen local a Cloudinary (Upload Preset Unsigned) y persiste `secure_url`
+     * en Firestore (`fotoPerfil` o `fotoPortada`).
+     *
+     * Nota: el borrado físico de imágenes anteriores o al eliminar cuenta en Cloudinary
+     * requiere autenticación firmada y se conectará cuando el backend Spring Boot esté desplegado.
+     */
     suspend fun subirYActualizarFoto(perfil: Boolean, uriLocal: String): String {
-        val uid = obtenerIdUsuarioActual()
+        obtenerIdUsuarioActual()
             ?: throw IllegalStateException(getString(Res.string.repo_error_sesion_actualizar_fotos))
 
         val uriLimpia = uriLocal.trim()
@@ -286,44 +294,57 @@ object UsuarioRepository {
             getString(Res.string.repo_error_ruta_imagen_invalida)
         }
 
-        val urlDescarga = try {
-            val archivo = getFirebaseFile(uriLimpia)
-                ?: throw IllegalArgumentException(getString(Res.string.repo_error_ruta_imagen_invalida))
+        val tipo = if (perfil) "perfil" else "portada"
+        logDiagnosticoSubidaFoto("UsuarioRepo", "Iniciando subida de foto ($tipo)")
 
-            val nombreArchivo = if (perfil) "perfil.jpg" else "portada.jpg"
-            val referencia = storage.reference.child("usuarios/$uid/$nombreArchivo")
-
-            try {
-                referencia.putFile(archivo)
-                referencia.getDownloadUrl()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                throw AutenticacionRepository.traducirErrorAuth(error, Res.string.repo_usuario_error_guardar_imagen)
-            }
+        val urlSegura = try {
+            CloudinaryUploader.subirImagen(uriLimpia)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: CloudinaryUploadException) {
+            logDiagnosticoSubidaFoto("UsuarioRepo", "CloudinaryUploader falló ($tipo): ${error.message}")
+            throw error
+        } catch (error: Exception) {
+            logDiagnosticoSubidaFoto("UsuarioRepo", "Error inesperado al subir foto ($tipo)", error)
+            throw AutenticacionRepository.traducirErrorAuth(error, Res.string.repo_usuario_error_guardar_imagen)
         } finally {
             eliminarArchivoTemporalSubida(uriLimpia)
         }
 
-        actualizarFoto(perfil = perfil, url = urlDescarga)
-        return urlDescarga
+        actualizarFoto(perfil = perfil, url = urlSegura)
+        return urlSegura
     }
 
     suspend fun actualizarFoto(perfil: Boolean, url: String) {
         val uid = obtenerIdUsuarioActual()
             ?: throw IllegalStateException(getString(Res.string.repo_error_sesion_actualizar_fotos))
 
-        val urlLimpia = url.trim()
-        require(esUrlFotoHttpsValida(urlLimpia)) {
-            getString(Res.string.repo_error_ruta_imagen_invalida)
-        }
+        val urlLimpia = normalizarUrlImagenHttps(url)
+            ?.takeIf { it.length <= MAX_LONGITUD_URL_FOTO }
+            ?: throw IllegalArgumentException(getString(Res.string.repo_error_ruta_imagen_invalida))
 
         val campo = if (perfil) "fotoPerfil" else "fotoPortada"
         try {
-            firestore.collection("usuarios").document(uid).update(campo to urlLimpia)
+            val referencia = firestore.collection("usuarios").document(uid)
+            if (!perfilYaAsegurado(uid) && !referencia.get().exists) {
+                val user = Firebase.auth.currentUser
+                asegurarPerfil(
+                    email = user?.email.orEmpty(),
+                    nombre = user?.displayName.orEmpty(),
+                    fotoUrl = if (perfil) urlLimpia else user?.photoURL
+                )
+                if (perfil) {
+                    logDiagnosticoSubidaFoto("Firestore", "Documento de usuario creado con $campo inicial")
+                    return
+                }
+            }
+            // Cumple validUserUpdate en firestore.rules: actualiza únicamente fotoPerfil o fotoPortada
+            referencia.update(campo to urlLimpia)
+            logDiagnosticoSubidaFoto("Firestore", "Campo $campo actualizado correctamente")
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            logDiagnosticoSubidaFoto("Firestore", "Error al persistir $campo en Firestore", error)
             throw AutenticacionRepository.traducirErrorAuth(error, Res.string.repo_usuario_error_guardar_imagen)
         }
     }
@@ -449,23 +470,18 @@ object UsuarioRepository {
     }
 
     /**
-     * Elimina los archivos de fotos del usuario en Firebase Storage (`perfil.jpg` y `portada.jpg`),
-     * sus subcolecciones (`historial_rutas` y `notificaciones`) y finalmente su documento `usuarios/{uid}`.
+     * Elimina las subcolecciones del usuario en Firestore (`historial_rutas` y `notificaciones`)
+     * y finalmente su documento `usuarios/{uid}`.
+     *
+     * Nota: el borrado físico de fotos de perfil/portada en Cloudinary requiere firma del lado
+     * servidor y se conectará cuando el backend Spring Boot esté desplegado.
      */
     internal suspend fun eliminarDatosUsuarioActual(uid: String) {
         val uidLimpio = uid.trim()
         if (uidLimpio.isEmpty()) return
 
-        for (nombreArchivo in listOf("perfil.jpg", "portada.jpg")) {
-            try {
-                storage.reference.child("usuarios/$uidLimpio/$nombreArchivo").delete()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                // Ignorar si la imagen no existe en Storage
-            }
-        }
-
+        // El borrado físico de las imágenes del usuario en Cloudinary se conectará
+        // cuando el backend Spring Boot esté desplegado.
         eliminarSubcoleccionUsuario(uidLimpio, "historial_rutas")
         eliminarSubcoleccionUsuario(uidLimpio, "notificaciones")
         firestore.collection("usuarios").document(uidLimpio).delete()

@@ -26,34 +26,58 @@ private const val MAX_LADO_IMAGEN_PX = 1280
 private const val CALIDAD_JPEG = 82
 
 @Composable
-actual fun rememberSelectorImagen(onImagenSeleccionada: (String) -> Unit): () -> Unit {
+actual fun rememberSelectorImagen(
+    onImagenSeleccionada: (String) -> Unit,
+    onError: (String?) -> Unit
+): () -> Unit {
     val context = LocalContext.current.applicationContext
-    registrarDirectorioCacheUploads(context.cacheDir)
+    registrarContextoAplicacionUploads(context)
     val scope = rememberCoroutineScope()
     val callbackActual by rememberUpdatedState(onImagenSeleccionada)
+    val onErrorActual by rememberUpdatedState(onError)
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null) {
+            logDiagnosticoSubidaFoto("Selector", "Selección cancelada por el usuario")
+            return@rememberLauncherForActivityResult
+        }
+        logDiagnosticoSubidaFoto("Selector", "Imagen seleccionada (scheme=${uri.scheme ?: "none"})")
         scope.launch {
+            var errorProcesamiento: Exception? = null
             val rutaTemporal = try {
                 withContext(Dispatchers.IO) {
                     procesarImagenSeleccionada(context, uri)
                 }
             } catch (cancelacion: CancellationException) {
                 throw cancelacion
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                errorProcesamiento = error
+                logDiagnosticoSubidaFoto("Selector", "Error al comprimir imagen seleccionada", error)
                 null
             }
             if (!rutaTemporal.isNullOrBlank()) {
                 callbackActual(rutaTemporal)
+            } else {
+                if (errorProcesamiento == null) {
+                    logDiagnosticoSubidaFoto(
+                        "Selector",
+                        "No se pudo decodificar o comprimir la imagen seleccionada (resultado nulo)"
+                    )
+                }
+                onErrorActual(errorProcesamiento?.localizedMessage?.takeIf(String::isNotBlank))
             }
         }
     }
 
     return {
-        launcher.launch("image/*")
+        try {
+            launcher.launch("image/*")
+        } catch (error: Exception) {
+            logDiagnosticoSubidaFoto("Selector", "No se pudo abrir el selector de galería", error)
+            onErrorActual(error.localizedMessage?.takeIf(String::isNotBlank))
+        }
     }
 }
 
@@ -81,11 +105,22 @@ private fun procesarImagenSeleccionada(context: Context, contentUri: Uri): Strin
     val opcionesDimensiones = BitmapFactory.Options().apply {
         inJustDecodeBounds = true
     }
-    resolver.openInputStream(contentUri)?.use { input ->
+    // Con inJustDecodeBounds = true, BitmapFactory.decodeStream devuelve siempre null por contrato;
+    // devolvemos true dentro de use para comprobar únicamente que el stream se pudo abrir.
+    val pudoLeerDimensiones = resolver.openInputStream(contentUri)?.use { input ->
         BitmapFactory.decodeStream(input, null, opcionesDimensiones)
-    } ?: return null
+        true
+    } ?: false
+    if (!pudoLeerDimensiones) {
+        logDiagnosticoSubidaFoto("Selector", "openInputStream devolvió null al leer dimensiones")
+        return null
+    }
 
     if (opcionesDimensiones.outWidth <= 0 || opcionesDimensiones.outHeight <= 0) {
+        logDiagnosticoSubidaFoto(
+            "Selector",
+            "Dimensiones inválidas (${opcionesDimensiones.outWidth}x${opcionesDimensiones.outHeight})"
+        )
         return null
     }
 

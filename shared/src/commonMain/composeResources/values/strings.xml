@@ -118,6 +118,7 @@
     <string name="perfil_favoritos_tipo_destino">Destino turístico</string>
     <string name="perfil_favoritos_cd_quitar">Quitar de favoritos</string>
     <string name="perfil_foto_actualizada">¡Foto actualizada con éxito! ✅</string>
+    <string name="perfil_error_procesar_imagen">No se pudo procesar la imagen seleccionada.</string>
     <string name="perfil_favorito_eliminado">Eliminado de favoritos</string>
     <string name="perfil_actualizado">Perfil actualizado.</string>
     <string name="perfil_error_abrir_enlace">No se pudo abrir.</string>
@@ -483,6 +484,13 @@
     <string name="repo_auth_error_enviar_recuperacion">No se pudo enviar el correo de recuperación.</string>
     <string name="repo_usuario_error_actualizar_perfil">No se pudo actualizar el perfil.</string>
     <string name="repo_usuario_error_guardar_imagen">No se pudo guardar la imagen.</string>
+    <string name="repo_cloudinary_error_archivo_grande">La imagen excede el tamaño máximo permitido.</string>
+    <string name="repo_cloudinary_error_formato_invalido">Formato de imagen no compatible. Usa una foto JPG, PNG o WebP.</string>
+    <string name="repo_cloudinary_error_demasiados_intentos">Demasiados intentos de subida. Espera un momento e intenta de nuevo.</string>
+    <string name="repo_cloudinary_error_servicio">El servicio de imágenes no está disponible temporalmente. Intenta más tarde.</string>
+    <string name="repo_cloudinary_error_rechazada">No se pudo procesar la imagen seleccionada. Intenta nuevamente.</string>
+    <string name="repo_cloudinary_error_respuesta_invalida">No se pudo verificar la imagen subida. Intenta nuevamente.</string>
+    <string name="repo_cloudinary_error_no_soportado">La subida de imágenes aún no está disponible en esta plataforma.</string>
     <string name="repo_usuario_error_actualizar_favoritos">No se pudo actualizar tus favoritos.</string>
     <string name="repo_usuario_error_registrar_visita">No se pudo registrar la visita.</string>
 

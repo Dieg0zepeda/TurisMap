@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -126,6 +127,8 @@ internal fun ContenidoCabeceraPerfilParalaje(
     nombreMostrar: String,
     correoMostrar: String,
     errorPerfil: String?,
+    subiendoFoto: Boolean,
+    tipoFotoSubiendo: String,
     cantidadNotificacionesNoLeidas: Int,
     paleta: PerfilPaleta,
     scrollOffsetProvider: () -> Float,
@@ -144,8 +147,10 @@ internal fun ContenidoCabeceraPerfilParalaje(
                 // sincronizado exactamente a -offset * 0.45f junto al fondo en paralaje.
                 translationY = scrollOffsetProvider() * (1f - FACTOR_PARALAJE_CABECERA)
             }
-            .pointerInput(onCambiarPortadaClick) {
-                detectTapGestures { onCambiarPortadaClick() }
+            .pointerInput(onCambiarPortadaClick, subiendoFoto) {
+                detectTapGestures {
+                    if (!subiendoFoto) onCambiarPortadaClick()
+                }
             }
             .statusBarsPadding()
             .height(ALTURA_ESPACIADOR_PERFIL)
@@ -168,6 +173,7 @@ internal fun ContenidoCabeceraPerfilParalaje(
 
             IconButton(
                 onClick = onCambiarPortadaClick,
+                enabled = !subiendoFoto,
                 modifier = Modifier.align(Alignment.TopEnd)
             ) {
                 Box(
@@ -176,12 +182,20 @@ internal fun ContenidoCabeceraPerfilParalaje(
                         .background(Color.Black.copy(alpha = 0.4f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PhotoCamera,
-                        contentDescription = stringResource(Res.string.perfil_cd_cambiar_portada),
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    if (subiendoFoto && tipoFotoSubiendo == "portada") {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.PhotoCamera,
+                            contentDescription = stringResource(Res.string.perfil_cd_cambiar_portada),
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
@@ -208,7 +222,8 @@ internal fun ContenidoCabeceraPerfilParalaje(
                     tamanoIconoPlaceholder = 52.dp,
                     grosorBorde = 3.dp,
                     colorBorde = Color.White.copy(alpha = 0.92f),
-                    onClick = onCambiarFotoPerfilClick
+                    subiendo = subiendoFoto && tipoFotoSubiendo == "perfil",
+                    onClick = if (subiendoFoto) null else onCambiarFotoPerfilClick
                 )
 
                 Box(
@@ -363,6 +378,7 @@ private fun AvatarUsuarioPerfil(
     grosorBorde: Dp,
     colorBorde: Color,
     modifier: Modifier = Modifier,
+    subiendo: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
     val cdFotoPerfil = stringResource(Res.string.perfil_cd_foto_perfil)
@@ -400,6 +416,21 @@ private fun AvatarUsuarioPerfil(
                 modifier = Modifier.size(tamanoIconoPlaceholder),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+
+        if (subiendo) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(28.dp),
+                    color = Color.White,
+                    strokeWidth = 2.5.dp
+                )
+            }
         }
     }
 }

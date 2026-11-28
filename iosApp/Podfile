@@ -5,5 +5,4 @@ use_frameworks! :linkage => :static
 target 'iosApp' do
   pod 'FirebaseFirestore'
   pod 'FirebaseAuth'
-  pod 'FirebaseStorage'
 end

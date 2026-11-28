@@ -11,9 +11,12 @@ import androidx.compose.ui.layout.ContentScale
 internal fun normalizarUrlImagenHttps(url: String): String? {
     val urlLimpia = url.trim()
     if (urlLimpia.isBlank()) return null
-    if (urlLimpia.any(Char::isWhitespace)) return null
+    if (urlLimpia.any { it.isWhitespace() || it.isISOControl() }) return null
     if (!urlLimpia.startsWith("https://", ignoreCase = true)) return null
-    return urlLimpia
+    val resto = urlLimpia.substring("https://".length)
+    val host = resto.substringBefore('/').substringBefore('?').substringBefore('#')
+    if (host.isBlank() || !host.contains('.')) return null
+    return "https://$resto"
 }
 
 @Composable

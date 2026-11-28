@@ -118,6 +118,7 @@
     <string name="perfil_favoritos_tipo_destino">Tourist destination</string>
     <string name="perfil_favoritos_cd_quitar">Remove from favorites</string>
     <string name="perfil_foto_actualizada">Photo updated successfully! ✅</string>
+    <string name="perfil_error_procesar_imagen">Could not process the selected image.</string>
     <string name="perfil_favorito_eliminado">Removed from favorites</string>
     <string name="perfil_actualizado">Profile updated.</string>
     <string name="perfil_error_abrir_enlace">Could not open link.</string>
@@ -483,6 +484,13 @@
     <string name="repo_auth_error_enviar_recuperacion">Could not send the recovery email.</string>
     <string name="repo_usuario_error_actualizar_perfil">Could not update the profile.</string>
     <string name="repo_usuario_error_guardar_imagen">Could not save the image.</string>
+    <string name="repo_cloudinary_error_archivo_grande">The image exceeds the maximum allowed size.</string>
+    <string name="repo_cloudinary_error_formato_invalido">Unsupported image format. Please use a JPG, PNG, or WebP photo.</string>
+    <string name="repo_cloudinary_error_demasiados_intentos">Too many upload attempts. Please wait a moment and try again.</string>
+    <string name="repo_cloudinary_error_servicio">The image service is temporarily unavailable. Please try again later.</string>
+    <string name="repo_cloudinary_error_rechazada">Could not process the selected image. Please try again.</string>
+    <string name="repo_cloudinary_error_respuesta_invalida">Could not verify the uploaded image. Please try again.</string>
+    <string name="repo_cloudinary_error_no_soportado">Image upload is not yet available on this platform.</string>
     <string name="repo_usuario_error_actualizar_favoritos">Could not update your favorites.</string>
     <string name="repo_usuario_error_registrar_visita">Could not record the visit.</string>
 
