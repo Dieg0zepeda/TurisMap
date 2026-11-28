@@ -98,6 +98,8 @@
     <string name="perfil_negocios_ver_web">View on the web</string>
     <string name="perfil_seccion_cuenta_seguridad">ACCOUNT &amp; SECURITY</string>
     <string name="perfil_opcion_contrasena_subtitulo">Receive a reset link in your email</string>
+    <string name="perfil_opcion_google_titulo">Signed in with Google</string>
+    <string name="perfil_opcion_google_subtitulo">Your password is managed through your Google account</string>
     <string name="perfil_btn_cerrar_sesion">Sign Out</string>
     <string name="perfil_privacidad_cambiar_contrasena">Change Password</string>
     <string name="perfil_privacidad_enviando">Sending...</string>

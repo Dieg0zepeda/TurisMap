@@ -98,6 +98,8 @@
     <string name="perfil_negocios_ver_web">Ver en la web</string>
     <string name="perfil_seccion_cuenta_seguridad">CUENTA Y SEGURIDAD</string>
     <string name="perfil_opcion_contrasena_subtitulo">Recibe un enlace de restablecimiento en tu correo</string>
+    <string name="perfil_opcion_google_titulo">Inicio de sesión con Google</string>
+    <string name="perfil_opcion_google_subtitulo">Tu contraseña se gestiona desde tu cuenta de Google</string>
     <string name="perfil_btn_cerrar_sesion">Cerrar Sesión</string>
     <string name="perfil_privacidad_cambiar_contrasena">Cambiar Contraseña</string>
     <string name="perfil_privacidad_enviando">Enviando...</string>

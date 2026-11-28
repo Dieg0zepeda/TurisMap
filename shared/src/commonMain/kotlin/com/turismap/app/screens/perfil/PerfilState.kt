@@ -119,8 +119,11 @@ internal class PerfilState(
             tipoFotoSeleccionadaState.value = value
         }
 
-    val requiereContrasenaParaEliminar: Boolean
+    val usaProveedorContrasena: Boolean
         get() = AutenticacionRepository.usuarioUsaProveedorContrasena()
+
+    val requiereContrasenaParaEliminar: Boolean
+        get() = usaProveedorContrasena
 
     val cantDestinos: Int by derivedStateOf {
         listaFavoritosDetallados.count { !it.esComercio }
@@ -238,26 +241,23 @@ internal class PerfilState(
     }
 
     fun enviarRestablecimientoContrasena() {
-        if (!enviandoRecuperacion) {
-            enviandoRecuperacion = true
-            coroutineScope.launch {
-                try {
-                    val emailDestino = usuarioBD?.email?.takeIf { it.isNotBlank() }
-                        ?: AutenticacionRepository.usuarioActual?.email.orEmpty()
-                    AutenticacionRepository.enviarRestablecimientoContrasena(emailDestino)
-                    snackbarHostState.showSnackbar(
-                        getString(Res.string.perfil_privacidad_enlace_enviado, emailDestino)
-                    )
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    snackbarHostState.showSnackbar(
-                        error.message ?: getString(Res.string.perfil_privacidad_error_enviar_correo)
-                    )
-                } finally {
-                    enviandoRecuperacion = false
-                }
+        if (!usaProveedorContrasena || enviandoRecuperacion) return
+        enviandoRecuperacion = true
+        coroutineScope.launch {
+            val mensajeSnackbar = try {
+                val emailDestino = usuarioBD?.email?.takeIf { it.isNotBlank() }
+                    ?: AutenticacionRepository.usuarioActual?.email.orEmpty()
+                AutenticacionRepository.enviarRestablecimientoContrasena(emailDestino)
+                getString(Res.string.perfil_privacidad_enlace_enviado, emailDestino)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                error.message?.takeIf { it.isNotBlank() }
+                    ?: getString(Res.string.perfil_privacidad_error_enviar_correo)
+            } finally {
+                enviandoRecuperacion = false
             }
+            snackbarHostState.showSnackbar(mensajeSnackbar)
         }
     }
 
