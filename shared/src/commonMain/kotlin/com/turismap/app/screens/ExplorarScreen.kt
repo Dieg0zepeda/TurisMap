@@ -289,7 +289,7 @@ fun ExplorarScreen(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = TerracotaAcento
+                                    color = TerracotaAcentoBoton
                                 ) {
                                     Text(
                                         text = stringResource(Res.string.explorar_badge_destino_destacado),

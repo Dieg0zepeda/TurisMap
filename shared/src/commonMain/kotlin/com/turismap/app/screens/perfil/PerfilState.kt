@@ -19,6 +19,8 @@ import com.turismap.app.data.repository.LugaresRepository
 import com.turismap.app.data.repository.UsuarioBD
 import com.turismap.app.data.repository.UsuarioRepository
 import com.turismap.app.theme.GrisBorde
+import com.turismap.app.theme.TerracotaAcento
+import com.turismap.app.theme.TerracotaAcentoBoton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -45,7 +47,8 @@ import turismap.shared.generated.resources.perfil_usuario_predeterminado
 
 internal data class PerfilPaleta(
     val verdeEsmeralda: Color = Color(0xFF1B4934),
-    val terracota: Color = Color(0xFFD96B52),
+    val terracota: Color = TerracotaAcento,
+    val terracotaBoton: Color = TerracotaAcentoBoton,
     val fondoApp: Color,
     val fondoTarjeta: Color,
     val colorTextoPrincipal: Color,

@@ -115,8 +115,8 @@ fun SplashVideoScreen(
             }
 
             val hintView = TextView(ctx).apply {
-                text = "Toca para continuar"
-                setTextColor(AndroidColor.parseColor("#7C786D"))
+                text = ctx.getString(R.string.splash_toca_continuar)
+                setTextColor(AndroidColor.parseColor("#5C584F"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 gravity = Gravity.CENTER
             }

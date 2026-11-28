@@ -3,9 +3,11 @@ package com.turismap.app.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,8 +43,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -168,7 +172,12 @@ fun LoginScreen(
                 shape = RoundedCornerShape(12.dp)
             )
             emailError?.let { errorRes ->
-                Text(text = stringResource(errorRes), color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
+                Text(
+                    text = stringResource(errorRes),
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(start = 8.dp, top = 4.dp)
+                )
             }
         }
 
@@ -221,16 +230,14 @@ fun LoginScreen(
             Text(stringResource(Res.string.auth_restablecimiento_enviado), color = paleta.verdeOscuro, fontSize = 13.sp)
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
-        Text(
-            text = stringResource(Res.string.auth_olvide_contrasena),
-            fontSize = 13.sp,
-            color = paleta.terracota,
-            fontWeight = FontWeight.Medium,
+        Box(
             modifier = Modifier
                 .align(Alignment.End)
-                .clickable(enabled = !cargando && !cargandoGoogle) {
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(enabled = !cargando && !cargandoGoogle, role = Role.Button) {
                     if (cargando || cargandoGoogle) return@clickable
                     if (!esEmailValido(email)) {
                         emailError = Res.string.auth_error_correo_restablecer
@@ -251,9 +258,18 @@ fun LoginScreen(
                         }
                     }
                 }
-        )
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            Text(
+                text = stringResource(Res.string.auth_olvide_contrasena),
+                fontSize = 13.sp,
+                color = paleta.terracota,
+                fontWeight = FontWeight.Medium
+            )
+        }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         // Botón Ingresar Tradicional
         Button(
@@ -356,17 +372,26 @@ fun LoginScreen(
         // Enlace Registro
         Row(
             horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(Res.string.auth_sin_cuenta_pregunta), color = paleta.grisTexto, fontSize = 14.sp)
             Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = stringResource(Res.string.auth_btn_registrate_gratis),
-                color = paleta.verdeOscuro,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { mostrarVentanaRegistro = true }
-            )
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button) { mostrarVentanaRegistro = true }
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(Res.string.auth_btn_registrate_gratis),
+                    color = paleta.verdeOscuro,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))

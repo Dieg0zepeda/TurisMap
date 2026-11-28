@@ -134,16 +134,21 @@ internal fun TarjetaResumenPlan(
                         )
                     }
                 }
-                Text(
-                    text = stringResource(Res.string.comercio_btn_cambiar_plan),
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (habilitarCambiar) TerracotaTextoAdaptable else GrisTextoSecundario,
+                Box(
                     modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(enabled = habilitarCambiar, role = Role.Button, onClick = onCambiarPlan)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                )
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    Text(
+                        text = stringResource(Res.string.comercio_btn_cambiar_plan),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (habilitarCambiar) TerracotaTextoAdaptable else GrisTextoSecundario
+                    )
+                }
             }
         }
     }

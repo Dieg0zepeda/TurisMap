@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.stringResource
 import turismap.shared.generated.resources.Res
+import turismap.shared.generated.resources.auth_ruta_flores
 import turismap.shared.generated.resources.comercio_label_horario_atencion
 import turismap.shared.generated.resources.detalle_exp_acerca_titulo
 import turismap.shared.generated.resources.detalle_exp_btn_ver_mapa
@@ -243,8 +244,9 @@ internal fun TarjetaUbicacionComercio(
     onVerEnMapa: () -> Unit
 ) {
     val datos = datosUi.comercio
+    val nombreRutaFallback = stringResource(Res.string.auth_ruta_flores)
     val direccionTexto = datos.direccion.trim().ifBlank {
-        listOf("Ruta de las Flores", datosUi.municipioEtiqueta)
+        listOf(nombreRutaFallback, datosUi.municipioEtiqueta)
             .filter(String::isNotBlank)
             .joinToString(", ")
     }

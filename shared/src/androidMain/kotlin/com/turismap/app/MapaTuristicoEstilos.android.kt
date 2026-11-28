@@ -50,6 +50,23 @@ import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.clustering.ClusterItem
 import com.turismap.app.data.models.CategoriaAtractivoPublico
 import com.turismap.app.screens.mapa.MarcadorMapa
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import turismap.shared.generated.resources.Res
+import turismap.shared.generated.resources.atractivo_categoria_cerro
+import turismap.shared.generated.resources.atractivo_categoria_laguna
+import turismap.shared.generated.resources.atractivo_categoria_mirador
+import turismap.shared.generated.resources.atractivo_categoria_montana
+import turismap.shared.generated.resources.atractivo_categoria_rio
+import turismap.shared.generated.resources.mapa_cd_pin_atractivo
+import turismap.shared.generated.resources.mapa_cd_pin_comercio
+import turismap.shared.generated.resources.mapa_cd_pin_destino
+import turismap.shared.generated.resources.mapa_pin_categoria_alojamiento
+import turismap.shared.generated.resources.mapa_pin_categoria_cafeteria
+import turismap.shared.generated.resources.mapa_pin_categoria_restaurante
+import turismap.shared.generated.resources.mapa_pin_categoria_tienda
+import turismap.shared.generated.resources.mapa_tipo_atractivo_natural
+import turismap.shared.generated.resources.mapa_tipo_comercio
 
 internal val CENTRO_RUTA_PREDETERMINADO = LatLng(13.8496, -89.7905)
 
@@ -97,7 +114,7 @@ internal const val ESTILO_MAPA_CLARO = """
 internal data class EstiloPinMapa(
     val icono: ImageVector,
     val color: Color,
-    val semanticaCategoria: String
+    val semanticaCategoriaRes: StringResource
 )
 
 private val PALABRAS_RESTAURANTE = listOf("restaurante", "restaurant", "gastronom", "comida")
@@ -105,17 +122,17 @@ private val PALABRAS_CAFE = listOf("cafe", "café", "cafeter")
 private val PALABRAS_HOTEL = listOf("hotel", "hostal", "hosped", "alojamiento", "cabaña", "cabana")
 private val PALABRAS_TIENDA = listOf("tienda", "artesan", "mercado", "ropa", "souvenir")
 
-private val MARCADOR_RESTAURANTE = EstiloPinMapa(Icons.Default.Restaurant, Color(0xFFD96B52), "Restaurante")
-private val MARCADOR_CAFE = EstiloPinMapa(Icons.Default.LocalCafe, Color(0xFF795548), "Cafetería")
-private val MARCADOR_HOTEL = EstiloPinMapa(Icons.Default.Hotel, Color(0xFF3977A8), "Alojamiento")
-private val MARCADOR_TIENDA = EstiloPinMapa(Icons.Default.ShoppingCart, Color(0xFF7651A8), "Tienda o Mercado")
-private val MARCADOR_GENERICO = EstiloPinMapa(Icons.Default.Store, Color(0xFFE18A3B), "Comercio")
+private val MARCADOR_RESTAURANTE = EstiloPinMapa(Icons.Default.Restaurant, Color(0xFFD96B52), Res.string.mapa_pin_categoria_restaurante)
+private val MARCADOR_CAFE = EstiloPinMapa(Icons.Default.LocalCafe, Color(0xFF795548), Res.string.mapa_pin_categoria_cafeteria)
+private val MARCADOR_HOTEL = EstiloPinMapa(Icons.Default.Hotel, Color(0xFF3977A8), Res.string.mapa_pin_categoria_alojamiento)
+private val MARCADOR_TIENDA = EstiloPinMapa(Icons.Default.ShoppingCart, Color(0xFF7651A8), Res.string.mapa_pin_categoria_tienda)
+private val MARCADOR_GENERICO = EstiloPinMapa(Icons.Default.Store, Color(0xFFE18A3B), Res.string.mapa_tipo_comercio)
 
-private val MARCADOR_MONTANA = EstiloPinMapa(Icons.Default.Terrain, Color(0xFF2D6A4F), "Montaña")
-private val MARCADOR_MIRADOR = EstiloPinMapa(Icons.Default.Visibility, Color(0xFFC88A1E), "Mirador")
-private val MARCADOR_LAGUNA = EstiloPinMapa(Icons.Default.Water, Color(0xFF0E7490), "Laguna")
-private val MARCADOR_RIO = EstiloPinMapa(Icons.Default.Waves, Color(0xFF0284C7), "Río")
-private val MARCADOR_CERRO = EstiloPinMapa(Icons.Default.FilterHdr, Color(0xFF9A5B25), "Cerro")
+private val MARCADOR_MONTANA = EstiloPinMapa(Icons.Default.Terrain, Color(0xFF2D6A4F), Res.string.atractivo_categoria_montana)
+private val MARCADOR_MIRADOR = EstiloPinMapa(Icons.Default.Visibility, Color(0xFFC88A1E), Res.string.atractivo_categoria_mirador)
+private val MARCADOR_LAGUNA = EstiloPinMapa(Icons.Default.Water, Color(0xFF0E7490), Res.string.atractivo_categoria_laguna)
+private val MARCADOR_RIO = EstiloPinMapa(Icons.Default.Waves, Color(0xFF0284C7), Res.string.atractivo_categoria_rio)
+private val MARCADOR_CERRO = EstiloPinMapa(Icons.Default.FilterHdr, Color(0xFF9A5B25), Res.string.atractivo_categoria_cerro)
 
 internal fun estiloMarcadorComercio(categoria: String): EstiloPinMapa {
     val tipo = categoria.lowercase()
@@ -158,12 +175,16 @@ data class MarcadorClusterItem(val marcador: MarcadorMapa) : ClusterItem {
 internal fun ContenidoMarcadorMapa(item: MarcadorClusterItem) {
     val estiloPin = item.estiloPin
     val descripcionAccesible = when (val marcador = item.marcador) {
-        is MarcadorMapa.Comercio ->
-            "${estiloPin?.semanticaCategoria ?: "Comercio"}: ${marcador.titulo}. Toca para abrir información."
-        is MarcadorMapa.AtractivoPublico ->
-            "${estiloPin?.semanticaCategoria ?: "Atractivo natural"}: ${marcador.titulo}. Toca para ver información."
+        is MarcadorMapa.Comercio -> {
+            val categoria = stringResource(estiloPin?.semanticaCategoriaRes ?: Res.string.mapa_tipo_comercio)
+            stringResource(Res.string.mapa_cd_pin_comercio, categoria, marcador.titulo)
+        }
+        is MarcadorMapa.AtractivoPublico -> {
+            val categoria = stringResource(estiloPin?.semanticaCategoriaRes ?: Res.string.mapa_tipo_atractivo_natural)
+            stringResource(Res.string.mapa_cd_pin_atractivo, categoria, marcador.titulo)
+        }
         is MarcadorMapa.Destino ->
-            "Destino turístico: ${marcador.titulo}. Toca para explorar."
+            stringResource(Res.string.mapa_cd_pin_destino, marcador.titulo)
     }
 
     Column(

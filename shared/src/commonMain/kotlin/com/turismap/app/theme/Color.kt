@@ -10,6 +10,8 @@ val VerdeBosqueMarca = Color(0xFF1B4934)
 val VerdeSalviaOscuro = Color(0xFF52B788)
 val VerdeEsmeraldaOscuro = Color(0xFF6FCF97)
 val TerracotaAcento = Color(0xFFD96B52)
+// Terracota oscurecido para fondos de botones CTA y badges con texto blanco (contraste ~4.88:1, WCAG AA)
+val TerracotaAcentoBoton = Color(0xFFB84A32)
 
 // Escala Tonal Dark: Bosque-Obsidiana (60-30-10)
 val ObsidianaFondo = Color(0xFF0D1310)

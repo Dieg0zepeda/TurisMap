@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">TurisMap</string>
+    <string name="splash_toca_continuar">Toca para continuar</string>
 </resources>

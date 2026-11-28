@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -173,15 +174,14 @@ internal fun SeccionResenasExperiencia(
             Spacer(Modifier.height(4.dp))
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 (1..5).forEach { valor ->
                     val seleccionada = valor <= calificacion
                     IconButton(
                         onClick = { onCalificacionChange(valor) },
-                        enabled = puedeResenar,
-                        modifier = Modifier.size(40.dp)
+                        enabled = puedeResenar
                     ) {
                         Icon(
                             imageVector = if (seleccionada) Icons.Rounded.Star else Icons.Rounded.StarBorder,
@@ -266,7 +266,7 @@ internal fun SeccionResenasExperiencia(
                 enabled = botonHabilitado,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp),
+                    .heightIn(min = 48.dp),
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(
                     width = 1.dp,

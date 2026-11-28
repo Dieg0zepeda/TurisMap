@@ -3,7 +3,6 @@ package com.turismap.app.screens.login
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -128,7 +129,7 @@ internal fun CabeceraLogin(paleta: LoginPaleta) {
             text = stringResource(Res.string.auth_subtitulo_ruta),
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
-            color = Color.Gray,
+            color = paleta.grisTexto,
             letterSpacing = 1.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -199,21 +200,35 @@ internal fun ChipInteresLogin(
     onClick: () -> Unit
 ) {
     val colorBorde = if (paleta.esOscuro) Color(0xFF333333) else Color.LightGray
-    val colorTexto = if (paleta.esOscuro) Color(0xFFB0BEC5) else Color.Gray
+    val colorTexto = if (paleta.esOscuro) Color(0xFFB0BEC5) else Color(0xFF52606D)
 
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = if (seleccionado) paleta.verdeOscuro.copy(alpha = 0.1f) else paleta.fondoCampos,
         border = BorderStroke(1.dp, if (seleccionado) paleta.verdeOscuro else colorBorde),
-        modifier = modifier.clickable { onClick() }
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .selectable(
+                selected = seleccionado,
+                role = Role.Checkbox,
+                onClick = onClick
+            )
     ) {
-        Text(
-            text = texto,
-            modifier = Modifier.padding(vertical = 12.dp),
-            textAlign = TextAlign.Center,
-            color = if (seleccionado) paleta.verdeOscuro else colorTexto,
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = texto,
+                textAlign = TextAlign.Center,
+                color = if (seleccionado) paleta.verdeOscuro else colorTexto,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp
+            )
+        }
     }
 }

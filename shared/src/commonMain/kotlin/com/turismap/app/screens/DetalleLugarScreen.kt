@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -140,60 +141,70 @@ fun DetalleLugarScreen(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 40.dp, start = 16.dp, end = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth().padding(top = 36.dp, start = 12.dp, end = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = CircleShape, color = FondoBlancoAdaptable.copy(alpha = 0.9f),
-                    modifier = Modifier.size(40.dp).clickable { onBackClick() }
-                ) {
-                    Icon(
-                        Icons.Default.ArrowBack,
-                        contentDescription = stringResource(Res.string.detalle_lugar_cd_atras),
-                        modifier = Modifier.padding(8.dp),
-                        tint = TextoPrincipalOscuro
-                    )
+                IconButton(onClick = onBackClick) {
+                    Surface(
+                        shape = CircleShape,
+                        color = FondoBlancoAdaptable.copy(alpha = 0.9f),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.ArrowBack,
+                            contentDescription = stringResource(Res.string.detalle_lugar_cd_atras),
+                            modifier = Modifier.padding(8.dp),
+                            tint = TextoPrincipalOscuro
+                        )
+                    }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(
                         onClick = {
                             val textoCompleto = listOf(
                                 textoCompartirBase,
                                 lugar.subtitulo.trim()
                             ).filter(String::isNotBlank).joinToString(" — ")
                             compartirTexto(textoCompleto, lugar.nombre)
-                        },
-                        shape = CircleShape,
-                        color = FondoBlancoAdaptable.copy(alpha = 0.9f),
-                        modifier = Modifier.size(40.dp)
+                        }
                     ) {
-                        Icon(
-                            Icons.Default.Share,
-                            contentDescription = stringResource(Res.string.detalle_lugar_cd_compartir),
-                            modifier = Modifier.padding(10.dp),
-                            tint = TextoPrincipalOscuro
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = FondoBlancoAdaptable.copy(alpha = 0.9f),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = stringResource(Res.string.detalle_lugar_cd_compartir),
+                                modifier = Modifier.padding(10.dp),
+                                tint = TextoPrincipalOscuro
+                            )
+                        }
                     }
-                    Surface(
+                    IconButton(
                         onClick = onToggleFavorito,
-                        enabled = !favoritoCargando,
-                        shape = CircleShape,
-                        color = FondoBlancoAdaptable.copy(alpha = 0.9f),
-                        modifier = Modifier.size(40.dp)
+                        enabled = !favoritoCargando
                     ) {
-                        Icon(
-                            if (favoritoGuardado) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            contentDescription = stringResource(
-                                if (favoritoGuardado) {
-                                    Res.string.detalle_lugar_cd_quitar_favorito
-                                } else {
-                                    Res.string.detalle_lugar_cd_guardar_favorito
-                                }
-                            ),
-                            modifier = Modifier.padding(10.dp),
-                            tint = if (favoritoGuardado) TerracotaAcento else TextoPrincipalOscuro
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = FondoBlancoAdaptable.copy(alpha = 0.9f),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                if (favoritoGuardado) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = stringResource(
+                                    if (favoritoGuardado) {
+                                        Res.string.detalle_lugar_cd_quitar_favorito
+                                    } else {
+                                        Res.string.detalle_lugar_cd_guardar_favorito
+                                    }
+                                ),
+                                modifier = Modifier.padding(10.dp),
+                                tint = if (favoritoGuardado) TerracotaAcento else TextoPrincipalOscuro
+                            )
+                        }
                     }
                 }
             }
@@ -413,7 +424,7 @@ fun DetalleLugarScreen(
                     Button(
                         onClick = onIrAGuia,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = TerracotaAcento),
+                        colors = ButtonDefaults.buttonColors(containerColor = TerracotaAcentoBoton),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
@@ -442,15 +453,17 @@ fun AtractivoCardBase(
     onVerEnMapa: () -> Unit = {}
 ) {
     val colorEtiqueta = remember(atractivo.etiquetaColorHex) {
+        val fallbackSeguro = Color(0xFF1B4934)
         val hex = atractivo.etiquetaColorHex
         if (hex == 0L) {
-            Color(0xFF1B4934)
+            fallbackSeguro
         } else {
             try {
                 val hexConAlpha = if ((hex and 0xFF000000L) == 0L) hex or 0xFF000000L else hex
-                Color(hexConAlpha)
+                val colorParseado = Color(hexConAlpha)
+                if (colorParseado.luminance() <= 0.35f) colorParseado else fallbackSeguro
             } catch (_: Exception) {
-                Color(0xFF1B4934)
+                fallbackSeguro
             }
         }
     }
