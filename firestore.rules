@@ -15,6 +15,43 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'admin';
     }
 
+    function isValidOptionalHttpsUrl(data, field, maxLen) {
+      return !(field in data) || (
+        data[field] is string
+        && data[field].size() <= maxLen
+        && (data[field] == '' || data[field].matches('^https://.*'))
+      );
+    }
+
+    function validUserCreate(data) {
+      return data.email is string
+        && data.email.size() <= 254
+        && (!('nombre' in data) || (data.nombre is string && data.nombre.size() <= 120))
+        && (!('favoritos' in data) || (data.favoritos is list && data.favoritos.size() <= 500))
+        && (!('intereses' in data) || (data.intereses is list && data.intereses.size() <= 30))
+        && isValidOptionalHttpsUrl(data, 'fotoPerfil', 1024)
+        && isValidOptionalHttpsUrl(data, 'fotoPortada', 1024)
+        && (!('preferencias' in data) || data.preferencias is map);
+    }
+
+    function validUserUpdate(data, prev) {
+      let affected = data.diff(prev).affectedKeys();
+      return affected.hasOnly([
+          'nombre',
+          'favoritos',
+          'intereses',
+          'fotoPerfil',
+          'fotoPortada',
+          'preferencias'
+        ])
+        && (!affected.hasAny(['nombre']) || (data.nombre is string && data.nombre.size() <= 120))
+        && (!affected.hasAny(['favoritos']) || (data.favoritos is list && data.favoritos.size() <= 500))
+        && (!affected.hasAny(['intereses']) || (data.intereses is list && data.intereses.size() <= 30))
+        && (!affected.hasAny(['fotoPerfil']) || isValidOptionalHttpsUrl(data, 'fotoPerfil', 1024))
+        && (!affected.hasAny(['fotoPortada']) || isValidOptionalHttpsUrl(data, 'fotoPortada', 1024))
+        && (!affected.hasAny(['preferencias']) || data.preferencias is map);
+    }
+
     function validReviewTarget(data) {
       return (
           data.tipoDestino == 'lugar'
@@ -51,29 +88,28 @@ service cloud.firestore {
           'fotoPerfil',
           'fotoPortada',
           'preferencias'
-        ]);
+        ])
+        && validUserCreate(request.resource.data);
       allow update: if isAdmin() || (
         ownsUser(userId)
         && request.resource.data.rol == resource.data.rol
         && request.resource.data.email == resource.data.email
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'nombre',
-          'favoritos',
-          'intereses',
-          'fotoPerfil',
-          'fotoPortada',
-          'preferencias'
-        ])
+        && validUserUpdate(request.resource.data, resource.data)
       );
-      allow delete: if isAdmin();
+      allow delete: if ownsUser(userId) || isAdmin();
 
       match /historial_rutas/{visitaId} {
-        allow read, delete: if ownsUser(userId);
+        allow read, delete: if ownsUser(userId) || isAdmin();
         allow create, update: if ownsUser(userId)
           && request.resource.data.keys().hasAll(['lugarId', 'fechaVisita', 'tipoInteraccion'])
+          && request.resource.data.keys().hasOnly(['lugarId', 'fechaVisita', 'tipoInteraccion'])
           && request.resource.data.lugarId is string
-          && request.resource.data.fechaVisita is timestamp
-          && request.resource.data.tipoInteraccion is string;
+          && request.resource.data.lugarId.size() > 0
+          && request.resource.data.lugarId.size() <= 100
+          && request.resource.data.fechaVisita == request.time
+          && request.resource.data.tipoInteraccion is string
+          && request.resource.data.tipoInteraccion.size() > 0
+          && request.resource.data.tipoInteraccion.size() <= 40;
       }
 
       match /notificaciones/{notifId} {
@@ -127,72 +163,7 @@ service cloud.firestore {
       allow read: if resource.data.estado == 'publicado'
         || isAdmin()
         || (signedIn() && resource.data.propietarioUid == request.auth.uid);
-      allow create: if isAdmin() || (
-        signedIn()
-        && request.resource.data.propietarioUid == request.auth.uid
-        && request.resource.data.estado == 'pendiente'
-        && request.resource.data.get('destacado', false) == false
-        && request.resource.data.get('calificacionPromedio', 0) == 0
-        && request.resource.data.get('cantidadResenas', 0) == 0
-        && request.resource.data.keys().hasAll([
-          'propietarioUid',
-          'lugarId',
-          'nombre',
-          'descripcion',
-          'categoria',
-          'estado',
-          'creadoEn',
-          'actualizadoEn'
-        ])
-        && request.resource.data.keys().hasOnly([
-          'propietarioUid',
-          'lugarId',
-          'nombre',
-          'descripcion',
-          'categoria',
-          'direccion',
-          'telefono',
-          'sitioWeb',
-          'horario',
-          'precioDesde',
-          'servicios',
-          'imagenUrls',
-          'destacado',
-          'calificacionPromedio',
-          'cantidadResenas',
-          'estado',
-          'creadoEn',
-          'actualizadoEn'
-        ])
-        && request.resource.data.lugarId is string
-        && exists(/databases/$(database)/documents/lugares/$(request.resource.data.lugarId))
-        && request.resource.data.nombre is string
-        && request.resource.data.descripcion is string
-        && request.resource.data.creadoEn == request.time
-        && request.resource.data.actualizadoEn == request.time
-      );
-      allow update: if isAdmin() || (
-        signedIn()
-        && resource.data.propietarioUid == request.auth.uid
-        && request.resource.data.propietarioUid == resource.data.propietarioUid
-        && request.resource.data.estado == resource.data.estado
-        && request.resource.data.actualizadoEn == request.time
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'lugarId',
-          'nombre',
-          'descripcion',
-          'categoria',
-          'direccion',
-          'telefono',
-          'sitioWeb',
-          'horario',
-          'precioDesde',
-          'servicios',
-          'imagenUrls',
-          'actualizadoEn'
-        ])
-      );
-      allow delete: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     match /planes_comercio/{planId} {
@@ -271,7 +242,13 @@ service cloud.firestore {
         && request.resource.data.telefono.size() > 0
         && request.resource.data.telefono.size() <= 40
         && request.resource.data.sitioWeb is string
+        && request.resource.data.sitioWeb.size() <= 300
+        && (
+          request.resource.data.sitioWeb == ''
+          || request.resource.data.sitioWeb.matches('^https://.*')
+        )
         && request.resource.data.horario is string
+        && request.resource.data.horario.size() <= 500
         && request.resource.data.planId is string
         && exists(/databases/$(database)/documents/planes_comercio/$(request.resource.data.planId))
         && get(/databases/$(database)/documents/planes_comercio/$(request.resource.data.planId)).data.activo == true
@@ -284,6 +261,10 @@ service cloud.firestore {
         && request.resource.data.coordenadas.longitud is number
         && request.resource.data.coordenadas.longitud >= -180
         && request.resource.data.coordenadas.longitud <= 180
+        && (
+          request.resource.data.coordenadas.latitud != 0
+          || request.resource.data.coordenadas.longitud != 0
+        )
         && request.resource.data.estado == 'PENDIENTE'
         && request.resource.data.fechaRegistro is string
         && request.resource.data.fechaRegistro.size() > 0

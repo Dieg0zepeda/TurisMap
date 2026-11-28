@@ -1,9 +1,9 @@
 package com.turismap.app.data.repository
 
 import com.turismap.app.components.eliminarArchivoTemporalSubida
+import com.turismap.app.components.normalizarUrlImagenHttps
 import com.turismap.app.data.cloudinary.CloudinaryUploadException
 import com.turismap.app.data.cloudinary.CloudinaryUploader
-import com.turismap.app.data.cloudinary.normalizarUrlImagenHttps
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.auth
 import dev.gitlive.firebase.firestore.DocumentSnapshot
@@ -81,6 +81,8 @@ internal data class UsuarioBDFirestoreDto(
 
 object UsuarioRepository {
     private const val LIMITE_HISTORIAL_VISITAS = 200
+    private const val TAMANO_LOTE_BORRADO = 400
+    private const val MAX_LONGITUD_URL_FOTO = 1024
     private val firestore by lazy { Firebase.firestore }
     private val scopeObservacion by lazy {
         CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -212,11 +214,11 @@ object UsuarioRepository {
             // Esquema cerrado permitido por firestore.rules (sin enviar campos no autorizados como telefono)
             referencia.set(
                 mapOf(
-                    "email" to email.trim(),
+                    "email" to email.trim().take(254),
                     "rol" to "viajero",
                     "nombre" to nombre.trim().take(120),
                     "favoritos" to emptyList<String>(),
-                    "intereses" to intereses,
+                    "intereses" to intereses.take(30),
                     "fotoPerfil" to fotoInicial,
                     "fotoPortada" to ""
                 )
@@ -267,8 +269,10 @@ object UsuarioRepository {
         }
     }
 
-    internal fun esUrlFotoHttpsValida(url: String): Boolean =
-        normalizarUrlImagenHttps(url) != null
+    internal fun esUrlFotoHttpsValida(url: String): Boolean {
+        val urlNormalizada = normalizarUrlImagenHttps(url) ?: return false
+        return urlNormalizada.length <= MAX_LONGITUD_URL_FOTO
+    }
 
     /**
      * Sube la imagen local a Cloudinary (Upload Preset Unsigned) y persiste `secure_url`
@@ -307,6 +311,7 @@ object UsuarioRepository {
             ?: throw IllegalStateException(getString(Res.string.repo_error_sesion_actualizar_fotos))
 
         val urlLimpia = normalizarUrlImagenHttps(url)
+            ?.takeIf { it.length <= MAX_LONGITUD_URL_FOTO }
             ?: throw IllegalArgumentException(getString(Res.string.repo_error_ruta_imagen_invalida))
 
         val campo = if (perfil) "fotoPerfil" else "fotoPortada"
@@ -366,9 +371,9 @@ object UsuarioRepository {
     suspend fun registrarVisita(lugarId: String, tipoInteraccion: String = "visita") {
         val uid = obtenerIdUsuarioActual()
             ?: throw IllegalStateException(getString(Res.string.repo_error_sesion_historial_visitas))
-        val lugarLimpio = lugarId.trim()
+        val lugarLimpio = lugarId.trim().take(100)
         if (lugarLimpio.isEmpty()) return
-        val tipoLimpio = tipoInteraccion.trim().ifEmpty { "visita" }
+        val tipoLimpio = tipoInteraccion.trim().ifEmpty { "visita" }.take(40)
         val docId = construirIdDocumentoVisita(lugarLimpio, tipoLimpio)
 
         val registradasActuales = visitasRegistradasSesionCache.value
@@ -419,5 +424,42 @@ object UsuarioRepository {
         } catch (_: Exception) {
             visitasEnCache(uidLimpio) ?: 0
         }
+    }
+
+    // ==========================================
+    // 5. ELIMINACIÓN DE DATOS DEL USUARIO (H-14)
+    // ==========================================
+
+    private suspend fun eliminarSubcoleccionUsuario(uid: String, subcoleccion: String) {
+        val coleccion = firestore.collection("usuarios").document(uid).collection(subcoleccion)
+        while (true) {
+            val documentos = coleccion.limit(TAMANO_LOTE_BORRADO).get().documents
+            if (documentos.isEmpty()) break
+            val lote = firestore.batch()
+            documentos.forEach { documento ->
+                lote.delete(coleccion.document(documento.id))
+            }
+            lote.commit()
+            if (documentos.size < TAMANO_LOTE_BORRADO) break
+        }
+    }
+
+    /**
+     * Elimina las subcolecciones del usuario en Firestore (`historial_rutas` y `notificaciones`)
+     * y finalmente su documento `usuarios/{uid}`.
+     *
+     * Nota: el borrado físico de fotos de perfil/portada en Cloudinary requiere firma del lado
+     * servidor y se conectará cuando el backend Spring Boot esté desplegado.
+     */
+    internal suspend fun eliminarDatosUsuarioActual(uid: String) {
+        val uidLimpio = uid.trim()
+        if (uidLimpio.isEmpty()) return
+
+        // El borrado físico de las imágenes del usuario en Cloudinary se conectará
+        // cuando el backend Spring Boot esté desplegado.
+        eliminarSubcoleccionUsuario(uidLimpio, "historial_rutas")
+        eliminarSubcoleccionUsuario(uidLimpio, "notificaciones")
+        firestore.collection("usuarios").document(uidLimpio).delete()
+        limpiarCacheUsuario()
     }
 }

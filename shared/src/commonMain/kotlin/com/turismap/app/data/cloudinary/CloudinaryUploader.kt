@@ -1,5 +1,6 @@
 package com.turismap.app.data.cloudinary
 
+import com.turismap.app.components.normalizarUrlImagenHttps
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -56,22 +57,6 @@ class CloudinaryUploadException(
 ) : IllegalStateException(message, cause)
 
 /**
- * Normaliza y valida que una URL de imagen use HTTPS sin espacios ni caracteres de control.
- * Rechaza esquemas locales (`file://`, `content://`) y devuelve `null` si no es válida.
- */
-internal fun normalizarUrlImagenHttps(url: String?): String? {
-    val urlLimpia = url?.trim()?.takeIf(String::isNotEmpty) ?: return null
-    if (urlLimpia.any { it.isWhitespace() || it.isISOControl() }) return null
-    if (urlLimpia.startsWith("file://", ignoreCase = true)) return null
-    if (urlLimpia.startsWith("content://", ignoreCase = true)) return null
-    if (!urlLimpia.startsWith("https://", ignoreCase = true)) return null
-    val resto = urlLimpia.substring("https://".length)
-    val host = resto.substringBefore('/').substringBefore('?').substringBefore('#')
-    if (host.isBlank() || !host.contains('.')) return null
-    return "https://$resto"
-}
-
-/**
  * Parsea la respuesta JSON de Cloudinary con `kotlinx.serialization`, extrae `secure_url`
  * y la valida mediante [normalizarUrlImagenHttps].
  */
@@ -83,7 +68,7 @@ internal fun extraerSecureUrlCloudinary(cuerpoRespuesta: String): String? {
     } catch (_: Exception) {
         return null
     }
-    return normalizarUrlImagenHttps(dto.secureUrl)
+    return dto.secureUrl?.let(::normalizarUrlImagenHttps)
 }
 
 /**

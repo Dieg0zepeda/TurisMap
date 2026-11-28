@@ -31,6 +31,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import turismap.shared.generated.resources.Res
+import turismap.shared.generated.resources.legal_error_abrir_enlace
 import turismap.shared.generated.resources.perfil_actualizado
 import turismap.shared.generated.resources.perfil_cargando
 import turismap.shared.generated.resources.perfil_correo_no_disponible
@@ -46,6 +47,8 @@ import turismap.shared.generated.resources.perfil_foto_actualizada
 import turismap.shared.generated.resources.perfil_privacidad_enlace_enviado
 import turismap.shared.generated.resources.perfil_privacidad_error_enviar_correo
 import turismap.shared.generated.resources.perfil_usuario_predeterminado
+import turismap.shared.generated.resources.repo_auth_error_eliminar_cuenta
+import turismap.shared.generated.resources.repo_auth_error_sesion_reciente_requerida
 
 internal data class PerfilPaleta(
     val verdeEsmeralda: Color = Color(0xFF1B4934),
@@ -97,11 +100,17 @@ internal class PerfilState(
     var categoriaFavoritoSeleccionada by mutableStateOf(CategoriaFavorito.TODOS)
 
     var mostrarDialogoEditar by mutableStateOf(false)
+    var mostrarDialogoEliminarCuenta by mutableStateOf(false)
     var cerrandoSesion by mutableStateOf(false)
+    var eliminandoCuenta by mutableStateOf(false)
+    var errorEliminacionCuenta by mutableStateOf<String?>(null)
     var enviandoRecuperacion by mutableStateOf(false)
     var guardandoPerfil by mutableStateOf(false)
     var subiendoFoto by mutableStateOf(false)
     var tipoFotoSeleccionada by mutableStateOf("perfil")
+
+    val requiereContrasenaParaEliminar: Boolean
+        get() = AutenticacionRepository.usuarioUsaProveedorContrasena()
 
     val cantDestinos: Int by derivedStateOf {
         listaFavoritosDetallados.count { !it.esComercio }
@@ -238,7 +247,7 @@ internal class PerfilState(
     }
 
     fun cerrarSesion(onCerrarSesionClick: () -> Unit) {
-        if (!cerrandoSesion) {
+        if (!cerrandoSesion && !eliminandoCuenta) {
             cerrandoSesion = true
             coroutineScope.launch {
                 try {
@@ -253,6 +262,82 @@ internal class PerfilState(
                 } finally {
                     cerrandoSesion = false
                 }
+            }
+        }
+    }
+
+    fun abrirDialogoEliminarCuenta() {
+        if (cerrandoSesion || eliminandoCuenta) return
+        errorEliminacionCuenta = null
+        mostrarDialogoEliminarCuenta = true
+    }
+
+    fun cerrarDialogoEliminarCuenta() {
+        if (!eliminandoCuenta) {
+            mostrarDialogoEliminarCuenta = false
+            errorEliminacionCuenta = null
+        }
+    }
+
+    fun mostrarErrorAbrirEnlace() {
+        coroutineScope.launch {
+            snackbarHostState.showSnackbar(getString(Res.string.legal_error_abrir_enlace))
+        }
+    }
+
+    fun eliminarCuenta(
+        contrasenaActual: String?,
+        onSolicitarGoogleSignIn: (((String?) -> Unit) -> Unit)?,
+        onCerrarSesionClick: () -> Unit
+    ) {
+        if (eliminandoCuenta || cerrandoSesion) return
+        errorEliminacionCuenta = null
+
+        if (AutenticacionRepository.usuarioUsaProveedorContrasena()) {
+            eliminandoCuenta = true
+            coroutineScope.launch {
+                try {
+                    withContext(NonCancellable) {
+                        AutenticacionRepository.eliminarCuentaActual(contrasenaActual = contrasenaActual)
+                        mostrarDialogoEliminarCuenta = false
+                        onCerrarSesionClick()
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    errorEliminacionCuenta = error.message
+                        ?: getString(Res.string.repo_auth_error_eliminar_cuenta)
+                } finally {
+                    eliminandoCuenta = false
+                }
+            }
+        } else if (AutenticacionRepository.usuarioUsaProveedorGoogle() && onSolicitarGoogleSignIn != null) {
+            eliminandoCuenta = true
+            onSolicitarGoogleSignIn { idToken ->
+                coroutineScope.launch {
+                    try {
+                        if (idToken.isNullOrBlank()) {
+                            errorEliminacionCuenta = getString(Res.string.repo_auth_error_sesion_reciente_requerida)
+                        } else {
+                            withContext(NonCancellable) {
+                                AutenticacionRepository.eliminarCuentaActual(googleIdToken = idToken)
+                                mostrarDialogoEliminarCuenta = false
+                                onCerrarSesionClick()
+                            }
+                        }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        errorEliminacionCuenta = error.message
+                            ?: getString(Res.string.repo_auth_error_eliminar_cuenta)
+                    } finally {
+                        eliminandoCuenta = false
+                    }
+                }
+            }
+        } else {
+            coroutineScope.launch {
+                errorEliminacionCuenta = getString(Res.string.repo_auth_error_sesion_reciente_requerida)
             }
         }
     }

@@ -523,4 +523,31 @@
     <string name="notificaciones_tiempo_horas">Hace %1$d h</string>
     <string name="notificaciones_tiempo_dias">Hace %1$d d</string>
     <string name="notificaciones_negocio_fallback">tu negocio</string>
+
+    <!-- Validación adicional de solicitudes de comercio -->
+    <string name="repo_error_sitio_web_longitud">El sitio web no puede exceder los 300 caracteres.</string>
+    <string name="repo_error_horario_longitud">El horario no puede exceder los 500 caracteres.</string>
+    <string name="repo_error_coordenadas_origen">Selecciona una ubicación válida en el mapa.</string>
+
+    <!-- Enlaces legales (Política de Privacidad y Términos) -->
+    <string name="legal_politica_privacidad">Política de privacidad</string>
+    <string name="legal_terminos_condiciones">Términos y condiciones</string>
+    <string name="legal_error_abrir_enlace">No se pudo abrir el enlace en este dispositivo.</string>
+    <string name="perfil_opcion_privacidad_subtitulo">Consulta cómo protegemos y usamos tus datos</string>
+    <string name="perfil_opcion_terminos_subtitulo">Revisa las condiciones de uso de TurisMap</string>
+
+    <!-- Eliminación de cuenta y datos -->
+    <string name="perfil_btn_eliminar_cuenta">Eliminar cuenta</string>
+    <string name="perfil_opcion_eliminar_subtitulo">Elimina permanentemente tu cuenta y tus datos</string>
+    <string name="perfil_eliminar_titulo">¿Eliminar tu cuenta?</string>
+    <string name="perfil_eliminar_descripcion">Esta acción es permanente y eliminará tu perfil, favoritos, historial de visitas y fotos guardadas. No se puede deshacer.</string>
+    <string name="perfil_eliminar_instruccion_contrasena">Por seguridad, ingresa tu contraseña actual para confirmar.</string>
+    <string name="perfil_eliminar_instruccion_google">Por seguridad, verificaremos tu cuenta de Google antes de eliminar tus datos.</string>
+    <string name="perfil_eliminar_contrasena_label">Contraseña actual</string>
+    <string name="perfil_eliminar_confirmar">Eliminar definitivamente</string>
+    <string name="perfil_eliminar_procesando">Eliminando…</string>
+    <string name="repo_auth_error_contrasena_actual_requerida">Ingresa tu contraseña actual para confirmar la eliminación.</string>
+    <string name="repo_auth_error_sesion_reciente_requerida">Por seguridad, cierra sesión y vuelve a iniciar sesión antes de eliminar tu cuenta.</string>
+    <string name="repo_auth_error_cuenta_google_distinta">Debes verificar la misma cuenta de Google con la que iniciaste sesión.</string>
+    <string name="repo_auth_error_eliminar_cuenta">No se pudo eliminar la cuenta. Intenta nuevamente.</string>
 </resources>

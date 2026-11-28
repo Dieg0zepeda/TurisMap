@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
 import com.turismap.app.components.RemoteImage
+import com.turismap.app.components.normalizarUrlImagenHttps
 import com.turismap.app.data.repository.Comercio
 import com.turismap.app.screens.guia.BadgePlanComercio
 import com.turismap.app.screens.guia.GuiaPaleta
@@ -218,9 +219,7 @@ private fun TarjetaExperienciaDestacada(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val urlPortada = comercio.imagenUrls.firstOrNull {
-        it.startsWith("http://") || it.startsWith("https://")
-    }
+    val urlPortada = comercio.imagenUrls.firstNotNullOfOrNull(::normalizarUrlImagenHttps)
     val subtitulo = formatearSubtituloComercio(municipio, categoriaEtiqueta)
 
     val bordeDestacada = when (comercio.planInt) {

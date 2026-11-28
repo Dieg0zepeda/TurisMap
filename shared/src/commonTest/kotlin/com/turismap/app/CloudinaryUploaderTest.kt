@@ -1,10 +1,10 @@
 package com.turismap.app
 
+import com.turismap.app.components.normalizarUrlImagenHttps
 import com.turismap.app.data.cloudinary.CloudinaryConfig
 import com.turismap.app.data.cloudinary.CloudinaryErrorTipo
 import com.turismap.app.data.cloudinary.clasificarErrorCloudinary
 import com.turismap.app.data.cloudinary.extraerSecureUrlCloudinary
-import com.turismap.app.data.cloudinary.normalizarUrlImagenHttps
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -40,7 +40,7 @@ class CloudinaryUploaderTest {
         assertNull(normalizarUrlImagenHttps("https://res.cloudinary.com/con espacio.jpg"))
         assertNull(normalizarUrlImagenHttps("https://"))
         assertNull(normalizarUrlImagenHttps(""))
-        assertNull(normalizarUrlImagenHttps(null))
+        assertNull(normalizarUrlImagenHttps("   "))
     }
 
     @Test

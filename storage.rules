@@ -1,15 +1,19 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    match /usuarios/{uid}/{allPaths=**} {
-      allow read: if request.auth != null;
+    match /usuarios/{uid}/{nombreArchivo} {
+      allow read: if request.auth != null
+        && nombreArchivo in ['perfil.jpg', 'portada.jpg'];
       allow create, update: if request.auth != null
         && request.auth.uid == uid
+        && nombreArchivo in ['perfil.jpg', 'portada.jpg']
         && request.resource != null
         && request.resource.size <= 5 * 1024 * 1024
         && request.resource.contentType != null
         && request.resource.contentType.matches('image/.*');
-      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow delete: if request.auth != null
+        && request.auth.uid == uid
+        && nombreArchivo in ['perfil.jpg', 'portada.jpg'];
     }
 
     match /{allPaths=**} {
