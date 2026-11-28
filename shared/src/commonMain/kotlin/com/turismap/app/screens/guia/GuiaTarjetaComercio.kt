@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turismap.app.components.RemoteImage
+import com.turismap.app.components.normalizarUrlImagenHttps
 import com.turismap.app.data.repository.Comercio
 import com.turismap.app.theme.ObsidianaFondo
 import org.jetbrains.compose.resources.stringResource
@@ -63,7 +64,7 @@ internal fun TarjetaComercioGuia(
 ) {
     // Respeta el tope exacto según suscripción (2 Básico / 4 Socio / 8 Premium)
     val fotos = comercio.imagenUrls
-        .filter { it.startsWith("http://") || it.startsWith("https://") }
+        .mapNotNull(::normalizarUrlImagenHttps)
         .take(comercio.maxFotosPermitidas)
 
     val calificacion = formatearCalificacionComercio(comercio.calificacionPromedio)

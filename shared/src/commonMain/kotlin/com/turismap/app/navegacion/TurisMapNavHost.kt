@@ -67,6 +67,7 @@ fun TurisMapNavHost(
     controladorNavegacion: NavHostController = rememberNavController(),
     modificador: Modifier = Modifier,
     cantidadNotificacionesNoLeidas: Int = 0,
+    onSolicitarGoogleSignIn: (((String?) -> Unit) -> Unit)? = null,
     onCerrarSesion: () -> Unit = {},
     destinoInicial: String = Pantalla.Explorar.ruta
 ) {
@@ -209,6 +210,7 @@ fun TurisMapNavHost(
             PerfilScreen(
                 cantidadNotificacionesNoLeidas = cantidadNotificacionesNoLeidas,
                 onAbrirNotificaciones = abrirNotificaciones,
+                onSolicitarGoogleSignIn = onSolicitarGoogleSignIn,
                 onCerrarSesionClick = onCerrarSesion,
                 onVerPlanesClick = {
                     controladorNavegacion.navigate(Pantalla.PlanesComercio.ruta)

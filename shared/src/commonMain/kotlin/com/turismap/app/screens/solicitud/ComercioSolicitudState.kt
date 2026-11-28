@@ -258,7 +258,13 @@ internal class ComercioSolicitudState(
         get() = telefono.isNotBlank() && digitosTelefono < 8
 
     val sitioWebInvalido: Boolean
-        get() = esSocio && sitioWeb.isNotBlank() && !sitioWeb.trim().startsWith("https://", ignoreCase = true)
+        get() {
+            if (!esSocio || sitioWeb.isBlank()) return false
+            val webLimpia = sitioWeb.trim()
+            return webLimpia.length > 300 ||
+                webLimpia.any(Char::isWhitespace) ||
+                !webLimpia.startsWith("https://", ignoreCase = true)
+        }
 
     val puedeEnviar: Boolean
         get() = !enviando &&
@@ -330,8 +336,8 @@ internal class ComercioSolicitudState(
                     descripcion = descripcionFinal,
                     direccion = direccion.trim().take(300),
                     telefono = telefono.trim().take(40),
-                    sitioWeb = if (esSocio) webLimpia else "",
-                    horario = if (esSocio) horario.trim() else "",
+                    sitioWeb = if (esSocio) webLimpia.take(300) else "",
+                    horario = if (esSocio) horario.trim().take(500) else "",
                     planId = planId,
                     coordenadas = coordenadaSeleccionada
                         ?: throw IllegalStateException(

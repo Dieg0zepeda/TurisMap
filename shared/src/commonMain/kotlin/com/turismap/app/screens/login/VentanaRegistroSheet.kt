@@ -2,6 +2,7 @@ package com.turismap.app.screens.login
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +36,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,13 +46,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.turismap.app.data.EnlacesLegales
 import com.turismap.app.data.repository.AutenticacionRepository
 import com.turismap.app.screens.esEmailValido
 import kotlinx.coroutines.CancellationException
@@ -72,6 +80,9 @@ import turismap.shared.generated.resources.auth_registro_intereses_titulo
 import turismap.shared.generated.resources.auth_registro_nombre_label
 import turismap.shared.generated.resources.auth_registro_terminos
 import turismap.shared.generated.resources.auth_registro_titulo
+import turismap.shared.generated.resources.legal_error_abrir_enlace
+import turismap.shared.generated.resources.legal_politica_privacidad
+import turismap.shared.generated.resources.legal_terminos_condiciones
 import turismap.shared.generated.resources.repo_auth_error_contrasena_longitud
 import turismap.shared.generated.resources.repo_auth_error_nombre_longitud
 
@@ -92,6 +103,16 @@ internal fun VentanaRegistroSheet(
     var cargando by remember { mutableStateOf(false) }
     var mensajeError by remember { mutableStateOf<String?>(null) }
     val coroutineScope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    val abrirEnlaceLegal: (String) -> Unit = { url ->
+        try {
+            uriHandler.openUri(url)
+        } catch (_: Exception) {
+            coroutineScope.launch {
+                mensajeError = getString(Res.string.legal_error_abrir_enlace)
+            }
+        }
+    }
 
     var interesCascadas by remember { mutableStateOf(false) }
     var interesCafe by remember { mutableStateOf(false) }
@@ -225,13 +246,61 @@ internal fun VentanaRegistroSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .toggleable(
+                        value = aceptoTerminos,
+                        role = Role.Checkbox,
+                        onValueChange = { aceptoTerminos = it }
+                    )
+                    .padding(end = 8.dp)
+            ) {
                 Checkbox(
                     checked = aceptoTerminos,
-                    onCheckedChange = { aceptoTerminos = it },
-                    colors = CheckboxDefaults.colors(checkedColor = paleta.verdeOscuro)
+                    onCheckedChange = null,
+                    colors = CheckboxDefaults.colors(checkedColor = paleta.verdeOscuro),
+                    modifier = Modifier.padding(end = 8.dp)
                 )
                 Text(stringResource(Res.string.auth_registro_terminos), fontSize = 12.sp, color = paleta.grisTexto)
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = { abrirEnlaceLegal(EnlacesLegales.URL_TERMINOS_CONDICIONES) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = stringResource(Res.string.legal_terminos_condiciones),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = paleta.verdeOscuro,
+                        textDecoration = TextDecoration.Underline
+                    )
+                }
+                TextButton(
+                    onClick = { abrirEnlaceLegal(EnlacesLegales.URL_POLITICA_PRIVACIDAD) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = stringResource(Res.string.legal_politica_privacidad),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = paleta.verdeOscuro,
+                        textDecoration = TextDecoration.Underline
+                    )
+                }
             }
 
             mensajeError?.let { error ->

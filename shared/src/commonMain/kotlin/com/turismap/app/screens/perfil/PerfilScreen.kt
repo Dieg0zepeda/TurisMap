@@ -23,14 +23,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.turismap.app.components.rememberSelectorImagen
+import com.turismap.app.data.EnlacesLegales
 import com.turismap.app.screens.perfil.ALTURA_BARRA_COMPACTA_PERFIL
 import com.turismap.app.screens.perfil.ALTURA_ESPACIADOR_PERFIL
 import com.turismap.app.screens.perfil.BarraSuperiorCompactaPerfil
 import com.turismap.app.screens.perfil.ContenidoCabeceraPerfilParalaje
 import com.turismap.app.screens.perfil.DialogoEditarPerfil
+import com.turismap.app.screens.perfil.DialogoEliminarCuenta
 import com.turismap.app.screens.perfil.FondoCabeceraPerfilParalaje
 import com.turismap.app.screens.perfil.ModalFavoritosPerfil
 import com.turismap.app.screens.perfil.SeccionConfiguracionPerfil
@@ -46,6 +49,7 @@ fun PerfilScreen(
     paddingValues: PaddingValues = PaddingValues(0.dp),
     cantidadNotificacionesNoLeidas: Int = 0,
     onAbrirNotificaciones: () -> Unit = {},
+    onSolicitarGoogleSignIn: (((String?) -> Unit) -> Unit)? = null,
     onCerrarSesionClick: () -> Unit = {},
     onVerPlanesClick: () -> Unit = {},
     onComercioClick: (String) -> Unit = {},
@@ -55,6 +59,14 @@ fun PerfilScreen(
     val state = rememberPerfilState()
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
+    val uriHandler = LocalUriHandler.current
+    val abrirEnlaceLegal: (String) -> Unit = { url ->
+        try {
+            uriHandler.openUri(url)
+        } catch (_: Exception) {
+            state.mostrarErrorAbrirEnlace()
+        }
+    }
 
     val distanciaColapsoPx = remember(density) {
         with(density) { (ALTURA_ESPACIADOR_PERFIL - ALTURA_BARRA_COMPACTA_PERFIL).toPx() }
@@ -161,8 +173,12 @@ fun PerfilScreen(
                     SeccionConfiguracionPerfil(
                         enviandoRecuperacion = state.enviandoRecuperacion,
                         cerrandoSesion = state.cerrandoSesion,
+                        eliminandoCuenta = state.eliminandoCuenta,
                         paleta = paleta,
                         onCambiarContrasenaClick = { state.enviarRestablecimientoContrasena() },
+                        onPoliticaPrivacidadClick = { abrirEnlaceLegal(EnlacesLegales.URL_POLITICA_PRIVACIDAD) },
+                        onTerminosClick = { abrirEnlaceLegal(EnlacesLegales.URL_TERMINOS_CONDICIONES) },
+                        onEliminarCuentaClick = { state.abrirDialogoEliminarCuenta() },
                         onCerrarSesionClick = { state.cerrarSesion(onCerrarSesionClick) }
                     )
 
@@ -217,6 +233,23 @@ fun PerfilScreen(
             paleta = paleta,
             onGuardarClick = { nombre -> state.guardarPerfil(nombre) },
             onDismiss = { if (!state.guardandoPerfil) state.mostrarDialogoEditar = false }
+        )
+    }
+
+    if (state.mostrarDialogoEliminarCuenta) {
+        DialogoEliminarCuenta(
+            requiereContrasena = state.requiereContrasenaParaEliminar,
+            eliminandoCuenta = state.eliminandoCuenta,
+            errorEliminacion = state.errorEliminacionCuenta,
+            paleta = paleta,
+            onConfirmarClick = { contrasenaActual ->
+                state.eliminarCuenta(
+                    contrasenaActual = contrasenaActual,
+                    onSolicitarGoogleSignIn = onSolicitarGoogleSignIn,
+                    onCerrarSesionClick = onCerrarSesionClick
+                )
+            },
+            onDismiss = { state.cerrarDialogoEliminarCuenta() }
         )
     }
 }

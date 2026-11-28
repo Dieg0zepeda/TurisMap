@@ -80,6 +80,7 @@ internal data class UsuarioBDFirestoreDto(
 
 object UsuarioRepository {
     private const val LIMITE_HISTORIAL_VISITAS = 200
+    private const val TAMANO_LOTE_BORRADO = 400
     private val firestore by lazy { Firebase.firestore }
     private val storage by lazy { Firebase.storage }
     private val scopeObservacion by lazy {
@@ -212,11 +213,11 @@ object UsuarioRepository {
             // Esquema cerrado permitido por firestore.rules (sin enviar campos no autorizados como telefono)
             referencia.set(
                 mapOf(
-                    "email" to email.trim(),
+                    "email" to email.trim().take(254),
                     "rol" to "viajero",
                     "nombre" to nombre.trim().take(120),
                     "favoritos" to emptyList<String>(),
-                    "intereses" to intereses,
+                    "intereses" to intereses.take(30),
                     "fotoPerfil" to fotoInicial,
                     "fotoPortada" to ""
                 )
@@ -269,7 +270,7 @@ object UsuarioRepository {
 
     internal fun esUrlFotoHttpsValida(url: String): Boolean {
         val urlLimpia = url.trim()
-        if (urlLimpia.isBlank()) return false
+        if (urlLimpia.isBlank() || urlLimpia.length > 1024) return false
         if (urlLimpia.any(Char::isWhitespace)) return false
         if (urlLimpia.startsWith("file://", ignoreCase = true)) return false
         if (urlLimpia.startsWith("content://", ignoreCase = true)) return false
@@ -374,9 +375,9 @@ object UsuarioRepository {
     suspend fun registrarVisita(lugarId: String, tipoInteraccion: String = "visita") {
         val uid = obtenerIdUsuarioActual()
             ?: throw IllegalStateException(getString(Res.string.repo_error_sesion_historial_visitas))
-        val lugarLimpio = lugarId.trim()
+        val lugarLimpio = lugarId.trim().take(100)
         if (lugarLimpio.isEmpty()) return
-        val tipoLimpio = tipoInteraccion.trim().ifEmpty { "visita" }
+        val tipoLimpio = tipoInteraccion.trim().ifEmpty { "visita" }.take(40)
         val docId = construirIdDocumentoVisita(lugarLimpio, tipoLimpio)
 
         val registradasActuales = visitasRegistradasSesionCache.value
@@ -427,5 +428,47 @@ object UsuarioRepository {
         } catch (_: Exception) {
             visitasEnCache(uidLimpio) ?: 0
         }
+    }
+
+    // ==========================================
+    // 5. ELIMINACIÓN DE DATOS DEL USUARIO (H-14)
+    // ==========================================
+
+    private suspend fun eliminarSubcoleccionUsuario(uid: String, subcoleccion: String) {
+        val coleccion = firestore.collection("usuarios").document(uid).collection(subcoleccion)
+        while (true) {
+            val documentos = coleccion.limit(TAMANO_LOTE_BORRADO).get().documents
+            if (documentos.isEmpty()) break
+            val lote = firestore.batch()
+            documentos.forEach { documento ->
+                lote.delete(coleccion.document(documento.id))
+            }
+            lote.commit()
+            if (documentos.size < TAMANO_LOTE_BORRADO) break
+        }
+    }
+
+    /**
+     * Elimina los archivos de fotos del usuario en Firebase Storage (`perfil.jpg` y `portada.jpg`),
+     * sus subcolecciones (`historial_rutas` y `notificaciones`) y finalmente su documento `usuarios/{uid}`.
+     */
+    internal suspend fun eliminarDatosUsuarioActual(uid: String) {
+        val uidLimpio = uid.trim()
+        if (uidLimpio.isEmpty()) return
+
+        for (nombreArchivo in listOf("perfil.jpg", "portada.jpg")) {
+            try {
+                storage.reference.child("usuarios/$uidLimpio/$nombreArchivo").delete()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Ignorar si la imagen no existe en Storage
+            }
+        }
+
+        eliminarSubcoleccionUsuario(uidLimpio, "historial_rutas")
+        eliminarSubcoleccionUsuario(uidLimpio, "notificaciones")
+        firestore.collection("usuarios").document(uidLimpio).delete()
+        limpiarCacheUsuario()
     }
 }
