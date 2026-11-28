@@ -315,6 +315,74 @@ internal fun filtrarAtractivosPublicos(
         coincideCategoria && coincideTexto
     }
 
+internal data class EstadoFiltrosMapa(
+    val filtro: FiltroMarcadoresMapa = FiltroMarcadoresMapa.TODOS,
+    val categoriaAtractivo: CategoriaAtractivoPublico? = null
+)
+
+internal fun resolverFiltrosParaMarcador(
+    estadoActual: EstadoFiltrosMapa,
+    marcador: MarcadorMapa
+): EstadoFiltrosMapa = when (marcador) {
+    is MarcadorMapa.Comercio -> {
+        if (estadoActual.filtro == FiltroMarcadoresMapa.TODOS ||
+            estadoActual.filtro == FiltroMarcadoresMapa.COMERCIOS
+        ) {
+            estadoActual
+        } else {
+            EstadoFiltrosMapa(
+                filtro = FiltroMarcadoresMapa.TODOS,
+                categoriaAtractivo = null
+            )
+        }
+    }
+
+    is MarcadorMapa.Destino -> {
+        if (estadoActual.filtro == FiltroMarcadoresMapa.TODOS ||
+            estadoActual.filtro == FiltroMarcadoresMapa.DESTINOS
+        ) {
+            estadoActual
+        } else {
+            EstadoFiltrosMapa(
+                filtro = FiltroMarcadoresMapa.TODOS,
+                categoriaAtractivo = null
+            )
+        }
+    }
+
+    is MarcadorMapa.AtractivoPublico -> {
+        when {
+            estadoActual.filtro != FiltroMarcadoresMapa.TODOS &&
+                estadoActual.filtro != FiltroMarcadoresMapa.ATRACTIVOS -> {
+                EstadoFiltrosMapa(
+                    filtro = FiltroMarcadoresMapa.TODOS,
+                    categoriaAtractivo = null
+                )
+            }
+
+            estadoActual.categoriaAtractivo != null &&
+                estadoActual.categoriaAtractivo != marcador.categoria -> {
+                estadoActual.copy(categoriaAtractivo = null)
+            }
+
+            else -> estadoActual
+        }
+    }
+}
+
+internal fun resolverFiltrosParaFocoSinMarcador(
+    estadoActual: EstadoFiltrosMapa
+): EstadoFiltrosMapa = if (estadoActual.filtro == FiltroMarcadoresMapa.TODOS &&
+    estadoActual.categoriaAtractivo == null
+) {
+    estadoActual
+} else {
+    EstadoFiltrosMapa(
+        filtro = FiltroMarcadoresMapa.TODOS,
+        categoriaAtractivo = null
+    )
+}
+
 internal fun filtrarMarcadoresPorCapa(
     destinos: List<MarcadorMapa.Destino>,
     comercios: List<MarcadorMapa.Comercio>,

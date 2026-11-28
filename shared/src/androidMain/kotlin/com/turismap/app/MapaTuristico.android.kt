@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -107,6 +108,7 @@ actual fun MapaTuristico(
     val view = LocalView.current
     val density = LocalDensity.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val mapLifecycle = lifecycleOwner.lifecycle
     val onCamaraCambiadaActual by rememberUpdatedState(onCamaraCambiada)
     val onMarcadorClickActual by rememberUpdatedState(onMarcadorClick)
     val paddingClusterPx = remember(density) { with(density) { 48.dp.roundToPx() } }
@@ -115,10 +117,10 @@ actual fun MapaTuristico(
     val fondoMapa = if (esOscuro) Color(0xFF14181B) else GrisFondo
     var userLocation by remember { mutableStateOf<LatLng?>(null) }
     var hasPermission by remember(context) { mutableStateOf(tienePermisoUbicacion(context)) }
-    var mapaCargado by remember { mutableStateOf(false) }
-    var esperaCargaAgotada by remember { mutableStateOf(false) }
+    var mapaCargado by remember(mapLifecycle) { mutableStateOf(false) }
+    var esperaCargaAgotada by remember(mapLifecycle) { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(mapLifecycle) {
         delay(1_500L)
         esperaCargaAgotada = true
     }
@@ -145,15 +147,15 @@ actual fun MapaTuristico(
             tienePermisoUbicacion(context)
     }
 
-    DisposableEffect(lifecycleOwner, context) {
+    DisposableEffect(mapLifecycle, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasPermission = tienePermisoUbicacion(context)
             }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
+        mapLifecycle.addObserver(observer)
         onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapLifecycle.removeObserver(observer)
         }
     }
 
@@ -290,104 +292,108 @@ actual fun MapaTuristico(
             .fillMaxSize()
             .background(fondoMapa)
     ) {
-        GoogleMap(
-            modifier = Modifier.fillMaxSize(),
-            cameraPositionState = cameraPositionState,
-            googleMapOptionsFactory = {
-                GoogleMapOptions()
-                    .backgroundColor(fondoMapa.toArgb())
-                    .mapColorScheme(if (esOscuro) MapColorScheme.DARK else MapColorScheme.LIGHT)
-            },
-            properties = mapProperties,
-            uiSettings = mapUiSettings,
-            contentPadding = PaddingValues(top = 72.dp),
-            onMapLoaded = { mapaCargado = true }
-        ) {
-            Clustering(
-                items = clusterItems,
-                onClusterClick = { cluster ->
-                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    coroutineScope.launch {
-                        val zoomActual = cameraPositionState.position.zoom
-                        val posicionesDistintas = cluster.items.map { it.position }.distinct()
-                        val animarPorZoom: suspend (Float) -> Unit = { zoomObjetivo ->
+        // Vincula el MapView y Clustering a la instancia exacta de Lifecycle para evitar
+        // reutilizar un MapView destruido (sin pines) si un NavBackStackEntry se recrea con el mismo id.
+        key(mapLifecycle) {
+            GoogleMap(
+                modifier = Modifier.fillMaxSize(),
+                cameraPositionState = cameraPositionState,
+                googleMapOptionsFactory = {
+                    GoogleMapOptions()
+                        .backgroundColor(fondoMapa.toArgb())
+                        .mapColorScheme(if (esOscuro) MapColorScheme.DARK else MapColorScheme.LIGHT)
+                },
+                properties = mapProperties,
+                uiSettings = mapUiSettings,
+                contentPadding = PaddingValues(top = 72.dp),
+                onMapLoaded = { mapaCargado = true }
+            ) {
+                Clustering(
+                    items = clusterItems,
+                    onClusterClick = { cluster ->
+                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        coroutineScope.launch {
+                            val zoomActual = cameraPositionState.position.zoom
+                            val posicionesDistintas = cluster.items.map { it.position }.distinct()
+                            val animarPorZoom: suspend (Float) -> Unit = { zoomObjetivo ->
+                                cameraPositionState.animate(
+                                    CameraUpdateFactory.newCameraPosition(
+                                        CameraPosition.Builder()
+                                            .target(cluster.position)
+                                            .zoom(zoomObjetivo.coerceAtMost(19f))
+                                            .tilt(0f)
+                                            .bearing(0f)
+                                            .build()
+                                    ),
+                                    durationMs = 450
+                                )
+                            }
+
+                            if (posicionesDistintas.size > 1 && zoomActual < 17.5f) {
+                                val limitesBuilder = LatLngBounds.Builder()
+                                posicionesDistintas.forEach { limitesBuilder.include(it) }
+                                val animoLimites = try {
+                                    cameraPositionState.animate(
+                                        CameraUpdateFactory.newLatLngBounds(
+                                            limitesBuilder.build(),
+                                            paddingClusterPx
+                                        ),
+                                        durationMs = 450
+                                    )
+                                    true
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    false
+                                }
+                                if (!animoLimites || cameraPositionState.position.zoom <= zoomActual + 0.75f) {
+                                    animarPorZoom(zoomActual + 2.5f)
+                                }
+                            } else {
+                                animarPorZoom(zoomActual + 2.5f)
+                            }
+                        }
+                        true
+                    },
+                    onClusterItemClick = { item ->
+                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        onMarcadorClickActual(item.marcador)
+                        coroutineScope.launch {
                             cameraPositionState.animate(
                                 CameraUpdateFactory.newCameraPosition(
                                     CameraPosition.Builder()
-                                        .target(cluster.position)
-                                        .zoom(zoomObjetivo.coerceAtMost(19f))
-                                        .tilt(0f)
-                                        .bearing(0f)
+                                        .target(item.position)
+                                        .zoom(17.5f)
+                                        .tilt(60f)
+                                        .bearing(cameraPositionState.position.bearing)
                                         .build()
                                 ),
                                 durationMs = 450
                             )
                         }
-
-                        if (posicionesDistintas.size > 1 && zoomActual < 17.5f) {
-                            val limitesBuilder = LatLngBounds.Builder()
-                            posicionesDistintas.forEach { limitesBuilder.include(it) }
-                            val animoLimites = try {
-                                cameraPositionState.animate(
-                                    CameraUpdateFactory.newLatLngBounds(
-                                        limitesBuilder.build(),
-                                        paddingClusterPx
-                                    ),
-                                    durationMs = 450
-                                )
-                                true
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                false
-                            }
-                            if (!animoLimites || cameraPositionState.position.zoom <= zoomActual + 0.75f) {
-                                animarPorZoom(zoomActual + 2.5f)
-                            }
-                        } else {
-                            animarPorZoom(zoomActual + 2.5f)
+                        true
+                    },
+                    clusterContent = { cluster ->
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .shadow(6.dp, CircleShape)
+                                .border(3.dp, Color.White, CircleShape)
+                                .background(Color(0xFF1B4934), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = cluster.size.toString(),
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold
+                            )
                         }
+                    },
+                    clusterItemContent = { item ->
+                        ContenidoMarcadorMapa(item = item)
                     }
-                    true
-                },
-                onClusterItemClick = { item ->
-                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    onMarcadorClickActual(item.marcador)
-                    coroutineScope.launch {
-                        cameraPositionState.animate(
-                            CameraUpdateFactory.newCameraPosition(
-                                CameraPosition.Builder()
-                                    .target(item.position)
-                                    .zoom(17.5f)
-                                    .tilt(60f)
-                                    .bearing(cameraPositionState.position.bearing)
-                                    .build()
-                            ),
-                            durationMs = 450
-                        )
-                    }
-                    true
-                },
-                clusterContent = { cluster ->
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .shadow(6.dp, CircleShape)
-                            .border(3.dp, Color.White, CircleShape)
-                            .background(Color(0xFF1B4934), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = cluster.size.toString(),
-                            color = Color.White,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                },
-                clusterItemContent = { item ->
-                    ContenidoMarcadorMapa(item = item)
-                }
-            )
+                )
+            }
         }
 
         // Velo acorde al tema mientras cargan los primeros tiles para evitar flash claro en modo oscuro

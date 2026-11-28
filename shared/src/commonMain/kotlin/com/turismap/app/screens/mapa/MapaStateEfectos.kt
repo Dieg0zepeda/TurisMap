@@ -18,12 +18,35 @@ import com.turismap.app.data.repository.UsuarioRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.getString
 import turismap.shared.generated.resources.Res
 import turismap.shared.generated.resources.mapa_error_cargar_atractivos
 import turismap.shared.generated.resources.mapa_error_cargar_comercios
 import turismap.shared.generated.resources.mapa_error_cargar_destinos
 import turismap.shared.generated.resources.mapa_sin_datos_publicados
+
+/**
+ * Preserva en memoria la capa/subcategoría activa del mapa durante la sesión del usuario,
+ * evitando perder los filtros reales del usuario al cambiar entre pestañas y limpiándose
+ * al cerrar sesión o cambiar de UID.
+ */
+internal object MapaFiltrosCache {
+    private val estadoFlow = MutableStateFlow<Pair<String?, EstadoFiltrosMapa>?>(null)
+
+    fun obtener(uidActual: String?): EstadoFiltrosMapa {
+        val actual = estadoFlow.value ?: return EstadoFiltrosMapa()
+        return if (actual.first == uidActual) actual.second else EstadoFiltrosMapa()
+    }
+
+    fun guardar(uidActual: String?, estado: EstadoFiltrosMapa) {
+        estadoFlow.value = uidActual to estado
+    }
+
+    fun limpiar() {
+        estadoFlow.value = null
+    }
+}
 
 @Composable
 internal fun rememberMapaState(
@@ -34,9 +57,12 @@ internal fun rememberMapaState(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val uidActual = UsuarioRepository.obtenerIdUsuarioActual()
-    val textoBusquedaState = rememberSaveable { mutableStateOf("") }
-    val filtroNombreState = rememberSaveable { mutableStateOf(FiltroMarcadoresMapa.TODOS.name) }
-    val categoriaAtractivoNombreState = rememberSaveable { mutableStateOf<String?>(null) }
+    val filtrosGuardados = remember(uidActual) { MapaFiltrosCache.obtener(uidActual) }
+    val textoBusquedaState = rememberSaveable(uidActual) { mutableStateOf("") }
+    val filtroNombreState = rememberSaveable(uidActual) { mutableStateOf(filtrosGuardados.filtro.name) }
+    val categoriaAtractivoNombreState = rememberSaveable(uidActual) {
+        mutableStateOf(filtrosGuardados.categoriaAtractivo?.name)
+    }
 
     val state = remember(uidActual) {
         val lugaresCache = LugaresRepository.lugaresEnCache
@@ -54,7 +80,7 @@ internal fun rememberMapaState(
             comerciosIniciales = comerciosCache,
             atractivosIniciales = atractivosCache,
             categoriasIniciales = categoriasCache,
-            camaraGuardada = MapaCamaraCache.obtener(uidActual),
+            camaraGuardadaInicial = MapaCamaraCache.obtener(uidActual),
             textoBusquedaState = textoBusquedaState,
             filtroNombreState = filtroNombreState,
             categoriaAtractivoNombreState = categoriaAtractivoNombreState,
@@ -65,9 +91,13 @@ internal fun rememberMapaState(
 
     LaunchedEffect(latInicial, lngInicial, zoomInicial) {
         if (latInicial != null && lngInicial != null) {
-            state.camaraLatObjetivo = latInicial
-            state.camaraLngObjetivo = lngInicial
-            state.camaraZoomObjetivo = zoomInicial
+            state.prepararFocoExterno(
+                lat = latInicial,
+                lng = lngInicial,
+                zoom = zoomInicial
+            )
+        } else {
+            state.limpiarFocoExterno()
         }
     }
 
@@ -235,9 +265,14 @@ internal fun rememberMapaState(
             atractivosPublicos = state.atractivosPublicos,
             comerciosConCoordenadaPropia = state.comerciosConCoordenadaPropiaParaAutoseleccion()
         )
-        autoseleccionAplicadaPara = objetivo
         if (marcadorCoincidente != null) {
+            autoseleccionAplicadaPara = objetivo
             state.aplicarAutoseleccion(marcadorCoincidente)
+        } else {
+            state.asegurarVisibilidadParaFocoSinCoincidencia()
+            if (state.errorCargaDetalle == null) {
+                autoseleccionAplicadaPara = objetivo
+            }
         }
     }
 

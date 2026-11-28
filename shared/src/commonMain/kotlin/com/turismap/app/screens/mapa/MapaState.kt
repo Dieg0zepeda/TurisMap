@@ -112,7 +112,7 @@ internal class MapaState(
     comerciosIniciales: List<Comercio>?,
     atractivosIniciales: List<AtractivoPublico>?,
     categoriasIniciales: Map<String, String>,
-    val camaraGuardada: EstadoCamaraMapa?,
+    camaraGuardadaInicial: EstadoCamaraMapa?,
     private val textoBusquedaState: MutableState<String>,
     private val filtroNombreState: MutableState<String>,
     private val categoriaAtractivoNombreState: MutableState<String?>,
@@ -158,8 +158,28 @@ internal class MapaState(
     var errorAtractivos: String? by mutableStateOf(null)
     var intentoCarga: Int by mutableIntStateOf(0)
 
+    var camaraGuardada: EstadoCamaraMapa? = camaraGuardadaInicial
+        private set
+
     fun guardarEstadoCamara(estado: EstadoCamaraMapa) {
+        camaraGuardada = estado
         MapaCamaraCache.guardar(uidActual, estado)
+    }
+
+    private fun guardarEstadoFiltros() {
+        MapaFiltrosCache.guardar(
+            uidActual = uidActual,
+            estado = EstadoFiltrosMapa(
+                filtro = filtroTipoMarcadores,
+                categoriaAtractivo = categoriaAtractivoSeleccionada
+            )
+        )
+    }
+
+    private fun aplicarEstadoFiltros(nuevoEstado: EstadoFiltrosMapa) {
+        filtroTipoMarcadores = nuevoEstado.filtro
+        categoriaAtractivoSeleccionada = nuevoEstado.categoriaAtractivo
+        guardarEstadoFiltros()
     }
 
     val cargando: Boolean by derivedStateOf {
@@ -360,41 +380,50 @@ internal class MapaState(
         marcadoresComercio.filter { it.comercio.coordenadaPropiaValida() != null }
 
     private fun asegurarFiltroParaMarcador(marcador: MarcadorMapa) {
-        when (marcador) {
-            is MarcadorMapa.Comercio -> {
-                if (filtroTipoMarcadores != FiltroMarcadoresMapa.TODOS &&
-                    filtroTipoMarcadores != FiltroMarcadoresMapa.COMERCIOS
-                ) {
-                    filtroTipoMarcadores = FiltroMarcadoresMapa.TODOS
-                    categoriaAtractivoSeleccionada = null
-                }
-            }
+        val estadoActual = EstadoFiltrosMapa(
+            filtro = filtroTipoMarcadores,
+            categoriaAtractivo = categoriaAtractivoSeleccionada
+        )
+        val estadoResuelto = resolverFiltrosParaMarcador(estadoActual, marcador)
+        if (estadoResuelto != estadoActual) {
+            aplicarEstadoFiltros(estadoResuelto)
+        }
+    }
 
-            is MarcadorMapa.Destino -> {
-                if (filtroTipoMarcadores != FiltroMarcadoresMapa.TODOS &&
-                    filtroTipoMarcadores != FiltroMarcadoresMapa.DESTINOS
-                ) {
-                    filtroTipoMarcadores = FiltroMarcadoresMapa.TODOS
-                    categoriaAtractivoSeleccionada = null
-                }
-            }
+    fun prepararFocoExterno(lat: Double, lng: Double, zoom: Float?) {
+        if (textoBusqueda.isNotBlank()) {
+            textoBusqueda = ""
+        }
+        mostrarSugerencias = false
+        mostrarMenuWaze = false
+        camaraLatObjetivo = lat
+        camaraLngObjetivo = lng
+        camaraZoomObjetivo = zoom
+    }
 
-            is MarcadorMapa.AtractivoPublico -> {
-                if (filtroTipoMarcadores != FiltroMarcadoresMapa.TODOS &&
-                    filtroTipoMarcadores != FiltroMarcadoresMapa.ATRACTIVOS
-                ) {
-                    filtroTipoMarcadores = FiltroMarcadoresMapa.TODOS
-                    categoriaAtractivoSeleccionada = null
-                } else if (categoriaAtractivoSeleccionada != null &&
-                    categoriaAtractivoSeleccionada != marcador.categoria
-                ) {
-                    categoriaAtractivoSeleccionada = null
-                }
-            }
+    fun limpiarFocoExterno() {
+        camaraLatObjetivo = null
+        camaraLngObjetivo = null
+        camaraZoomObjetivo = null
+    }
+
+    fun asegurarVisibilidadParaFocoSinCoincidencia() {
+        val estadoActual = EstadoFiltrosMapa(
+            filtro = filtroTipoMarcadores,
+            categoriaAtractivo = categoriaAtractivoSeleccionada
+        )
+        val estadoResuelto = resolverFiltrosParaFocoSinMarcador(estadoActual)
+        if (estadoResuelto != estadoActual) {
+            aplicarEstadoFiltros(estadoResuelto)
         }
     }
 
     fun aplicarAutoseleccion(marcador: MarcadorMapa) {
+        if (textoBusqueda.isNotBlank()) {
+            textoBusqueda = ""
+        }
+        mostrarSugerencias = false
+        mostrarMenuWaze = false
         asegurarFiltroParaMarcador(marcador)
         val marcadorEnMapa = marcadoresParaElMapa.firstOrNull { it.idUnico == marcador.idUnico } ?: marcador
         marcadorSeleccionado = marcadorEnMapa
@@ -464,20 +493,29 @@ internal class MapaState(
     }
 
     fun seleccionarFiltro(filtro: FiltroMarcadoresMapa) {
-        filtroTipoMarcadores = filtro
-        categoriaAtractivoSeleccionada = null
+        aplicarEstadoFiltros(
+            EstadoFiltrosMapa(
+                filtro = filtro,
+                categoriaAtractivo = null
+            )
+        )
         marcadorSeleccionado = null
         mostrarSugerencias = false
         mostrarMenuWaze = false
     }
 
     fun seleccionarCategoriaAtractivo(categoria: CategoriaAtractivoPublico?) {
-        filtroTipoMarcadores = FiltroMarcadoresMapa.ATRACTIVOS
-        categoriaAtractivoSeleccionada = if (categoria != null && categoria == categoriaAtractivoSeleccionada) {
+        val nuevaCategoria = if (categoria != null && categoria == categoriaAtractivoSeleccionada) {
             null
         } else {
             categoria
         }
+        aplicarEstadoFiltros(
+            EstadoFiltrosMapa(
+                filtro = FiltroMarcadoresMapa.ATRACTIVOS,
+                categoriaAtractivo = nuevaCategoria
+            )
+        )
         marcadorSeleccionado = null
         mostrarSugerencias = false
         mostrarMenuWaze = false

@@ -4,6 +4,22 @@ sealed class Pantalla(val ruta: String) {
     object Explorar : Pantalla("explorar")
     object Mapa : Pantalla("mapa") {
         const val rutaPatron = "mapa?lat={lat}&lng={lng}&zoom={zoom}"
+
+        fun crearRuta(
+            lat: Double? = null,
+            lng: Double? = null,
+            zoom: Float? = null
+        ): String {
+            if (lat == null || lng == null || !lat.isFinite() || !lng.isFinite()) {
+                return ruta
+            }
+            val zoomValido = zoom?.takeIf(Float::isFinite)
+            return if (zoomValido != null) {
+                "$ruta?lat=$lat&lng=$lng&zoom=$zoomValido"
+            } else {
+                "$ruta?lat=$lat&lng=$lng"
+            }
+        }
     }
     object Guia : Pantalla("guia")
     object Perfil : Pantalla("perfil")

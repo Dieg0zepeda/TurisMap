@@ -21,8 +21,11 @@ import androidx.navigation.compose.rememberNavController
 import com.turismap.app.components.FigmaBottomBar
 import com.turismap.app.data.repository.AutenticacionRepository
 import com.turismap.app.data.repository.NotificacionesRepository
-import com.turismap.app.navegacion.Pantalla
+import com.turismap.app.navegacion.PestanaPrincipal
 import com.turismap.app.navegacion.TurisMapNavHost
+import com.turismap.app.navegacion.debeMostrarBarraInferior
+import com.turismap.app.navegacion.navegarAPestana
+import com.turismap.app.navegacion.resolverIndiceBarraInferior
 import com.turismap.app.screens.LoginScreen
 import com.turismap.app.theme.BosqueContenedorPrimario
 import com.turismap.app.theme.BosqueSobreContenedorPrimario
@@ -123,22 +126,8 @@ fun App(
                 val navBackStackEntry by controladorNavegacion.currentBackStackEntryAsState()
                 val rutaActual = navBackStackEntry?.destination?.route
 
-                // Comprueba si la ruta actual coincide o inicia con alguna de las pantallas principales
-                val mostrarBarraInferior = rutaActual == null || listOf(
-                    Pantalla.Explorar.ruta,
-                    Pantalla.Mapa.ruta,
-                    Pantalla.Guia.ruta,
-                    Pantalla.Perfil.ruta
-                ).any { rutaBase -> rutaActual.startsWith(rutaBase) }
-
-                // Sincronización del índice activo reconociendo rutas con argumentos
-                val indiceSeleccionado = when {
-                    rutaActual?.startsWith(Pantalla.Explorar.ruta) == true -> 0
-                    rutaActual?.startsWith(Pantalla.Mapa.ruta) == true -> 1
-                    rutaActual?.startsWith(Pantalla.Guia.ruta) == true -> 2
-                    rutaActual?.startsWith(Pantalla.Perfil.ruta) == true -> 3
-                    else -> 0
-                }
+                val mostrarBarraInferior = debeMostrarBarraInferior(rutaActual)
+                val indiceSeleccionado = resolverIndiceBarraInferior(rutaActual)
 
                 Scaffold(
                     bottomBar = {
@@ -146,32 +135,10 @@ fun App(
                             FigmaBottomBar(
                                 selectedIndex = indiceSeleccionado,
                                 onTabSelected = { indice ->
-                                    val destino = when (indice) {
-                                        0 -> Pantalla.Explorar.ruta
-                                        1 -> Pantalla.Mapa.ruta
-                                        2 -> Pantalla.Guia.ruta
-                                        3 -> Pantalla.Perfil.ruta
-                                        else -> Pantalla.Explorar.ruta
-                                    }
-                                    val rutaPatronDestino = if (indice == 1) {
-                                        Pantalla.Mapa.rutaPatron
-                                    } else {
-                                        destino
-                                    }
-
-                                    val rutaActualNav = controladorNavegacion.currentDestination?.route
-                                    val yaEstaEnPestana = rutaActualNav == rutaPatronDestino ||
-                                        rutaActualNav?.startsWith(destino) == true
-
-                                    if (!yaEstaEnPestana) {
-                                        controladorNavegacion.navigate(destino) {
-                                            popUpTo(Pantalla.Explorar.ruta) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
+                                    navegarAPestana(
+                                        controlador = controladorNavegacion,
+                                        destino = PestanaPrincipal.desdeIndice(indice)
+                                    )
                                 }
                             )
                         }

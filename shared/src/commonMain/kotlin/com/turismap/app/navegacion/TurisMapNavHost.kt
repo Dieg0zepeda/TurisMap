@@ -49,19 +49,6 @@ import turismap.shared.generated.resources.nav_error_cargar_lugar
 import turismap.shared.generated.resources.nav_error_guardar_visita
 import turismap.shared.generated.resources.nav_lugar_no_encontrado
 
-private val RUTAS_PESTANAS_PRINCIPALES = listOf(
-    Pantalla.Explorar.ruta,
-    Pantalla.Mapa.ruta,
-    Pantalla.Guia.ruta,
-    Pantalla.Perfil.ruta
-)
-
-private fun esRutaPestanaPrincipal(ruta: String?): Boolean =
-    ruta != null && RUTAS_PESTANAS_PRINCIPALES.any { base -> ruta.startsWith(base) }
-
-private fun esRutaMapa(ruta: String?): Boolean =
-    ruta == Pantalla.Mapa.ruta || ruta?.startsWith("${Pantalla.Mapa.ruta}?") == true
-
 @Composable
 fun TurisMapNavHost(
     controladorNavegacion: NavHostController = rememberNavController(),
@@ -331,7 +318,12 @@ fun TurisMapNavHost(
                         onBackClick = { controladorNavegacion.popBackStack() },
                         favoritoGuardado = favoritoGuardado,
                         favoritoCargando = favoritoCargando,
-                        onIrAGuia = { controladorNavegacion.navigate(Pantalla.Guia.ruta) },
+                        onIrAGuia = {
+                            navegarAPestana(
+                                controlador = controladorNavegacion,
+                                destino = PestanaPrincipal.GUIA
+                            )
+                        },
                         onVerAtractivoEnMapa = { atractivo ->
                             lugarCompleto?.let { lugar ->
                                 val coordsAtractivo = atractivo.ubicacionCoordenadas?.takeIf(::esCoordenadaValida)
@@ -340,8 +332,11 @@ fun TurisMapNavHost(
                                 val lat = coordsAtractivo?.latitud ?: coordsLugar?.latitud ?: coordsFallback.latitud
                                 val lng = coordsAtractivo?.longitud ?: coordsLugar?.longitud ?: coordsFallback.longitud
                                 val zoom = if (coordsAtractivo != null) 16.5f else coordsFallback.zoom
-                                controladorNavegacion.navigate(
-                                    "${Pantalla.Mapa.ruta}?lat=$lat&lng=$lng&zoom=$zoom"
+                                navegarAMapaConFoco(
+                                    controlador = controladorNavegacion,
+                                    lat = lat,
+                                    lng = lng,
+                                    zoom = zoom
                                 )
                             }
                         },
@@ -392,12 +387,12 @@ fun TurisMapNavHost(
                     comercioId = comercioId,
                     onVolver = { controladorNavegacion.popBackStack() },
                     onVerEnMapa = { lat, lng, zoom ->
-                        controladorNavegacion.navigate("${Pantalla.Mapa.ruta}?lat=$lat&lng=$lng&zoom=$zoom") {
-                            popUpTo(Pantalla.Mapa.rutaPatron) {
-                                inclusive = true
-                            }
-                            launchSingleTop = true
-                        }
+                        navegarAMapaConFoco(
+                            controlador = controladorNavegacion,
+                            lat = lat,
+                            lng = lng,
+                            zoom = zoom
+                        )
                     }
                 )
             }
