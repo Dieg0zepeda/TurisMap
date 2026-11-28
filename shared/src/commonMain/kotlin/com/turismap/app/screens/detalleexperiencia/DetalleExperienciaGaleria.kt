@@ -60,7 +60,10 @@ internal fun GaleriaMiniaturas(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        itemsIndexed(fotos) { index, fotoUrl ->
+        itemsIndexed(
+            items = fotos,
+            key = { index, fotoUrl -> "${index}_$fotoUrl" }
+        ) { index, fotoUrl ->
             val esActiva = index == indiceActivo
             val forma = RoundedCornerShape(12.dp)
             Box(

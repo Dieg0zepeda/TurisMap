@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Color as AndroidColor
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.util.TypedValue
 import android.view.Gravity
@@ -50,13 +51,15 @@ fun SplashVideoScreen(
         val window = context.findActivity()?.window
         val prevStatusBar = window?.statusBarColor
         val prevNavBar = window?.navigationBarColor
+        val prevDecorBackground = window?.decorView?.background
         window?.statusBarColor = colorCremaVideo
         window?.navigationBarColor = colorCremaVideo
-        window?.decorView?.setBackgroundColor(colorCremaVideo)
+        window?.decorView?.background = ColorDrawable(colorCremaVideo)
 
         onDispose {
             if (prevStatusBar != null) window.statusBarColor = prevStatusBar
             if (prevNavBar != null) window.navigationBarColor = prevNavBar
+            window?.decorView?.background = prevDecorBackground
         }
     }
 

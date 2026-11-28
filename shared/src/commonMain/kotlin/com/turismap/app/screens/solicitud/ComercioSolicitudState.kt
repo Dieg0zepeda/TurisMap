@@ -15,6 +15,8 @@ import com.turismap.app.data.repository.ComercioRepository
 import com.turismap.app.data.repository.LugaresRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -316,59 +318,77 @@ internal fun rememberComercioSolicitudState(
         state.planNombre = ""
         state.planPrecio = null
 
-        try {
-            state.lugares = LugaresRepository.obtenerTodos()
-            state.lugaresError = if (state.lugares.isEmpty()) {
-                getString(Res.string.comercio_error_sin_ubicaciones)
-            } else {
-                null
+        coroutineScope {
+            val tareaLugares = async {
+                try {
+                    val lugares = LugaresRepository.obtenerTodos()
+                    state.lugares = lugares
+                    state.lugaresError = if (lugares.isEmpty()) {
+                        getString(Res.string.comercio_error_sin_ubicaciones)
+                    } else {
+                        null
+                    }
+                } catch (cancelacion: CancellationException) {
+                    throw cancelacion
+                } catch (error: Exception) {
+                    state.lugaresError = mensajeErrorCarga(
+                        error = error,
+                        coleccion = "lugares",
+                        mensajePredeterminadoRes = Res.string.comercio_error_cargar_ubicaciones
+                    )
+                } finally {
+                    state.cargandoLugares = false
+                }
             }
-        } catch (cancelacion: CancellationException) {
-            throw cancelacion
-        } catch (error: Exception) {
-            state.lugaresError = mensajeErrorCarga(
-                error = error,
-                coleccion = "lugares",
-                mensajePredeterminadoRes = Res.string.comercio_error_cargar_ubicaciones
-            )
-        } finally {
-            state.cargandoLugares = false
-        }
 
-        try {
-            state.categorias = ComercioRepository.obtenerCategorias()
-            state.categoriasError = if (state.categorias.isEmpty()) {
-                getString(Res.string.comercio_error_sin_categorias)
-            } else {
-                null
+            val tareaCategorias = async {
+                try {
+                    val categorias = ComercioRepository.obtenerCategorias()
+                    state.categorias = categorias
+                    state.categoriasError = if (categorias.isEmpty()) {
+                        getString(Res.string.comercio_error_sin_categorias)
+                    } else {
+                        null
+                    }
+                } catch (cancelacion: CancellationException) {
+                    throw cancelacion
+                } catch (error: Exception) {
+                    state.categoriasError = mensajeErrorCarga(
+                        error = error,
+                        coleccion = "categorias_comercio",
+                        mensajePredeterminadoRes = Res.string.comercio_error_cargar_categorias
+                    )
+                } finally {
+                    state.cargandoCategorias = false
+                }
             }
-        } catch (cancelacion: CancellationException) {
-            throw cancelacion
-        } catch (error: Exception) {
-            state.categoriasError = mensajeErrorCarga(
-                error = error,
-                coleccion = "categorias_comercio",
-                mensajePredeterminadoRes = Res.string.comercio_error_cargar_categorias
-            )
-        } finally {
-            state.cargandoCategorias = false
-        }
 
-        try {
-            val plan = ComercioRepository.obtenerPlanDisponible(planId)
-            state.planNombre = plan?.nombre.orEmpty()
-            state.planPrecio = plan?.precioFormateado()
-            state.planError = if (plan == null) getString(Res.string.comercio_error_plan_no_disponible) else null
-        } catch (cancelacion: CancellationException) {
-            throw cancelacion
-        } catch (error: Exception) {
-            state.planError = mensajeErrorCarga(
-                error = error,
-                coleccion = "planes_comercio",
-                mensajePredeterminadoRes = Res.string.comercio_error_cargar_plan
-            )
-        } finally {
-            state.cargandoPlan = false
+            val tareaPlan = async {
+                try {
+                    val plan = ComercioRepository.obtenerPlanDisponible(planId)
+                    state.planNombre = plan?.nombre.orEmpty()
+                    state.planPrecio = plan?.precioFormateado()
+                    state.planError = if (plan == null) {
+                        getString(Res.string.comercio_error_plan_no_disponible)
+                    } else {
+                        null
+                    }
+                } catch (cancelacion: CancellationException) {
+                    throw cancelacion
+                } catch (error: Exception) {
+                    state.planError = mensajeErrorCarga(
+                        error = error,
+                        coleccion = "planes_comercio",
+                        mensajePredeterminadoRes = Res.string.comercio_error_cargar_plan
+                    )
+                } finally {
+                    state.cargandoPlan = false
+                }
+            }
+
+            tareaLugares.await()
+            tareaCategorias.await()
+            tareaPlan.await()
         }
     }
 

@@ -274,6 +274,7 @@ fun TurisMapNavHost(
             var cargando by remember(lugarId) { mutableStateOf(lugarEnCache == null) }
             var errorCarga by remember { mutableStateOf<String?>(null) }
             var intentoCarga by remember { mutableStateOf(0) }
+            var visitaRegistrada by remember(lugarId) { mutableStateOf(false) }
             var favoritoCargando by remember { mutableStateOf(false) }
             var mensajeAccion by remember { mutableStateOf<String?>(null) }
             val scope = rememberCoroutineScope()
@@ -296,12 +297,15 @@ fun TurisMapNavHost(
                         forzarRecarga = esReintentoManual
                     )
                     lugarCompleto = lugarResuelto
-                    if (lugarResuelto != null) {
+                    if (lugarResuelto != null && !visitaRegistrada) {
+                        visitaRegistrada = true
                         try {
                             UsuarioRepository.registrarVisita(lugarId)
                         } catch (error: CancellationException) {
+                            visitaRegistrada = false
                             throw error
                         } catch (error: Exception) {
+                            visitaRegistrada = false
                             mensajeAccion = error.message ?: getString(Res.string.nav_error_guardar_visita)
                         }
                     }

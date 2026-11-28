@@ -1,8 +1,10 @@
 package com.turismap.app.data.repository
 
+import com.turismap.app.components.eliminarArchivoTemporalSubida
 import com.turismap.app.components.getFirebaseFile
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.auth
+import dev.gitlive.firebase.firestore.DocumentSnapshot
 import dev.gitlive.firebase.firestore.FieldValue
 import dev.gitlive.firebase.firestore.firestore
 import dev.gitlive.firebase.storage.storage
@@ -49,7 +51,35 @@ data class UsuarioBD(
     val fotoPortada: String = ""
 )
 
+/**
+ * DTO interno tolerante a valores nulos explícitos y a campos extra en Firestore
+ * (como `preferencias`), ignorados de forma segura al deserializar hacia [UsuarioBD].
+ */
+@Serializable
+internal data class UsuarioBDFirestoreDto(
+    val email: String? = null,
+    val rol: String? = null,
+    val nombre: String? = null,
+    val telefono: String? = null,
+    val favoritos: List<String?>? = null,
+    val intereses: List<String?>? = null,
+    val fotoPerfil: String? = null,
+    val fotoPortada: String? = null
+) {
+    fun aUsuarioBD(): UsuarioBD = UsuarioBD(
+        email = email.orEmpty(),
+        rol = rol?.trim()?.takeIf(String::isNotEmpty) ?: "viajero",
+        nombre = nombre.orEmpty(),
+        telefono = telefono.orEmpty(),
+        favoritos = favoritos.orEmpty().mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) },
+        intereses = intereses.orEmpty().mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) },
+        fotoPerfil = fotoPerfil.orEmpty(),
+        fotoPortada = fotoPortada.orEmpty()
+    )
+}
+
 object UsuarioRepository {
+    private const val LIMITE_HISTORIAL_VISITAS = 200
     private val firestore by lazy { Firebase.firestore }
     private val storage by lazy { Firebase.storage }
     private val scopeObservacion by lazy {
@@ -57,6 +87,24 @@ object UsuarioRepository {
     }
     private val visitasPorUidCache = MutableStateFlow<Pair<String, Int>?>(null)
     private val perfilAseguradoUidCache = MutableStateFlow<String?>(null)
+    private val visitasRegistradasSesionCache = MutableStateFlow<Pair<String, Set<String>>?>(null)
+
+    private fun DocumentSnapshot.aUsuarioBDSeguro(): UsuarioBD? {
+        if (!exists) return null
+        return try {
+            data(UsuarioBDFirestoreDto.serializer()).aUsuarioBD()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    internal fun construirIdDocumentoVisita(lugarId: String, tipoInteraccion: String): String {
+        val tipoLimpio = tipoInteraccion.trim().lowercase().replace("/", "_").ifEmpty { "visita" }
+        val lugarLimpio = lugarId.trim().replace("/", "_")
+        return "${tipoLimpio}_${lugarLimpio}"
+    }
 
     fun obtenerIdUsuarioActual(): String? = Firebase.auth.currentUser?.uid
 
@@ -73,6 +121,7 @@ object UsuarioRepository {
     fun limpiarCacheUsuario() {
         visitasPorUidCache.value = null
         perfilAseguradoUidCache.value = null
+        visitasRegistradasSesionCache.value = null
     }
 
     // ==========================================
@@ -96,6 +145,9 @@ object UsuarioRepository {
                 if (perfilAseguradoUidCache.value != uid) {
                     perfilAseguradoUidCache.value = null
                 }
+                if (visitasRegistradasSesionCache.value?.first != uid) {
+                    visitasRegistradasSesionCache.value = null
+                }
             }
             .flatMapLatest { uid ->
                 if (uid.isNullOrBlank()) {
@@ -103,12 +155,18 @@ object UsuarioRepository {
                 } else {
                     firestore.collection("usuarios").document(uid).snapshots
                         .map { snapshot ->
-                            if (snapshot.exists) snapshot.data(UsuarioBD.serializer()) else null
+                            snapshot.aUsuarioBDSeguro()
                         }
-                        .catch { emit(null) }
+                        .catch { error ->
+                            if (error is CancellationException) throw error
+                            emit(null)
+                        }
                 }
             }
-            .catch { emit(null) }
+            .catch { error ->
+                if (error is CancellationException) throw error
+                emit(null)
+            }
             .stateIn(
                 scope = scopeObservacion,
                 started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000L),
@@ -164,13 +222,7 @@ object UsuarioRepository {
                 )
             )
         } else {
-            val usuarioBD = try {
-                documento.data(UsuarioBD.serializer())
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                null
-            }
+            val usuarioBD = documento.aUsuarioBDSeguro()
 
             val fotoLimpia = fotoUrl?.trim()
             if (usuarioBD != null && usuarioBD.fotoPerfil.isBlank() && !fotoLimpia.isNullOrBlank() && esUrlFotoHttpsValida(fotoLimpia)) {
@@ -183,7 +235,7 @@ object UsuarioRepository {
     suspend fun obtenerUsuarioPorId(idUsuario: String): UsuarioBD? {
         return try {
             val documento = firestore.collection("usuarios").document(idUsuario).get()
-            if (documento.exists) documento.data(UsuarioBD.serializer()) else null
+            documento.aUsuarioBDSeguro()
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -233,19 +285,23 @@ object UsuarioRepository {
             getString(Res.string.repo_error_ruta_imagen_invalida)
         }
 
-        val archivo = getFirebaseFile(uriLimpia)
-            ?: throw IllegalArgumentException(getString(Res.string.repo_error_ruta_imagen_invalida))
-
-        val nombreArchivo = if (perfil) "perfil.jpg" else "portada.jpg"
-        val referencia = storage.reference.child("usuarios/$uid/$nombreArchivo")
-
         val urlDescarga = try {
-            referencia.putFile(archivo)
-            referencia.getDownloadUrl()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            throw AutenticacionRepository.traducirErrorAuth(error, Res.string.repo_usuario_error_guardar_imagen)
+            val archivo = getFirebaseFile(uriLimpia)
+                ?: throw IllegalArgumentException(getString(Res.string.repo_error_ruta_imagen_invalida))
+
+            val nombreArchivo = if (perfil) "perfil.jpg" else "portada.jpg"
+            val referencia = storage.reference.child("usuarios/$uid/$nombreArchivo")
+
+            try {
+                referencia.putFile(archivo)
+                referencia.getDownloadUrl()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                throw AutenticacionRepository.traducirErrorAuth(error, Res.string.repo_usuario_error_guardar_imagen)
+            }
+        } finally {
+            eliminarArchivoTemporalSubida(uriLimpia)
         }
 
         actualizarFoto(perfil = perfil, url = urlDescarga)
@@ -318,19 +374,31 @@ object UsuarioRepository {
     suspend fun registrarVisita(lugarId: String, tipoInteraccion: String = "visita") {
         val uid = obtenerIdUsuarioActual()
             ?: throw IllegalStateException(getString(Res.string.repo_error_sesion_historial_visitas))
+        val lugarLimpio = lugarId.trim()
+        if (lugarLimpio.isEmpty()) return
+        val tipoLimpio = tipoInteraccion.trim().ifEmpty { "visita" }
+        val docId = construirIdDocumentoVisita(lugarLimpio, tipoLimpio)
+
+        val registradasActuales = visitasRegistradasSesionCache.value
+            ?.takeIf { it.first == uid }
+            ?.second
+            .orEmpty()
+        if (docId in registradasActuales) return
+
         try {
             firestore.collection("usuarios").document(uid)
                 .collection("historial_rutas")
-                .add(
+                .document(docId)
+                .set(
                     mapOf(
-                        "lugarId" to lugarId,
+                        "lugarId" to lugarLimpio,
                         "fechaVisita" to FieldValue.serverTimestamp,
-                        "tipoInteraccion" to tipoInteraccion
+                        "tipoInteraccion" to tipoLimpio
                     )
                 )
-            val cacheActual = visitasPorUidCache.value
-            if (cacheActual != null && cacheActual.first == uid) {
-                visitasPorUidCache.value = uid to (cacheActual.second + 1)
+            visitasRegistradasSesionCache.value = uid to (registradasActuales + docId)
+            if (visitasPorUidCache.value?.first == uid) {
+                visitasPorUidCache.value = null
             }
         } catch (error: CancellationException) {
             throw error
@@ -348,6 +416,7 @@ object UsuarioRepository {
         return try {
             val total = firestore.collection("usuarios").document(uidLimpio)
                 .collection("historial_rutas")
+                .limit(LIMITE_HISTORIAL_VISITAS)
                 .get()
                 .documents
                 .size

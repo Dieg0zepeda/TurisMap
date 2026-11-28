@@ -21,11 +21,9 @@ import androidx.navigation.compose.rememberNavController
 import com.turismap.app.components.FigmaBottomBar
 import com.turismap.app.data.repository.AutenticacionRepository
 import com.turismap.app.data.repository.NotificacionesRepository
-import com.turismap.app.data.repository.UsuarioRepository
 import com.turismap.app.navegacion.Pantalla
 import com.turismap.app.navegacion.TurisMapNavHost
 import com.turismap.app.screens.LoginScreen
-import com.turismap.app.screens.perfil.PerfilCacheSesion
 import com.turismap.app.theme.BosqueContenedorPrimario
 import com.turismap.app.theme.BosqueSobreContenedorPrimario
 import com.turismap.app.theme.BosqueSobrePrimario
@@ -87,7 +85,8 @@ private val DarkColorScheme = darkColorScheme(
 
 @Composable
 fun App(
-    onSolicitarGoogleSignIn: (((String?) -> Unit) -> Unit)? = null
+    onSolicitarGoogleSignIn: (((String?) -> Unit) -> Unit)? = null,
+    onCerrarSesion: () -> Unit = {}
 ) {
     val esModoOscuro = isSystemInDarkTheme()
     val usuarioAuth by remember {
@@ -98,12 +97,13 @@ fun App(
     val cantidadNotificacionesNoLeidas by NotificacionesRepository.cantidadNoLeidasFlow.collectAsState()
     var ultimoUidObservado by remember { mutableStateOf(uidAutenticado) }
 
-    // Limpia cachés específicas de usuario al cerrar sesión o cambiar de cuenta (UID)
+    // Respaldo reactivo por si la sesión cambia fuera de AutenticacionRepository.cerrarSesion()
     LaunchedEffect(uidAutenticado) {
         if (uidAutenticado != ultimoUidObservado) {
-            UsuarioRepository.limpiarCacheUsuario()
-            PerfilCacheSesion.limpiar()
-            MapaCamaraCache.limpiar()
+            AutenticacionRepository.limpiarEstadoLocalSesion()
+            if (uidAutenticado == null) {
+                onCerrarSesion()
+            }
             ultimoUidObservado = uidAutenticado
         }
     }
@@ -180,7 +180,7 @@ fun App(
                         controladorNavegacion = controladorNavegacion,
                         modificador = Modifier.padding(paddingValues),
                         cantidadNotificacionesNoLeidas = cantidadNotificacionesNoLeidas,
-                        onCerrarSesion = { /* authStateChanged cierra la sesión reactivamente */ }
+                        onCerrarSesion = onCerrarSesion
                     )
                 }
             }

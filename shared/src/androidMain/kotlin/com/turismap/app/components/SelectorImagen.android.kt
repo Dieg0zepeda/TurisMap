@@ -24,11 +24,11 @@ import kotlinx.coroutines.withContext
 
 private const val MAX_LADO_IMAGEN_PX = 1280
 private const val CALIDAD_JPEG = 82
-private const val CARPETA_TEMPORAL_UPLOADS = "turismap_uploads"
 
 @Composable
 actual fun rememberSelectorImagen(onImagenSeleccionada: (String) -> Unit): () -> Unit {
     val context = LocalContext.current.applicationContext
+    registrarDirectorioCacheUploads(context.cacheDir)
     val scope = rememberCoroutineScope()
     val callbackActual by rememberUpdatedState(onImagenSeleccionada)
 

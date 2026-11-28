@@ -1,5 +1,8 @@
 package com.turismap.app.data.repository
 
+import com.turismap.app.MapaCamaraCache
+import com.turismap.app.components.limpiarArchivosTemporalesSubida
+import com.turismap.app.screens.perfil.PerfilCacheSesion
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.FirebaseUser
 import dev.gitlive.firebase.auth.GoogleAuthProvider
@@ -102,6 +105,7 @@ object AutenticacionRepository {
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            limpiarEstadoLocalSesion()
             auth.signOut()
             throw traducirErrorAuth(error, Res.string.repo_auth_error_cargar_perfil)
         }
@@ -152,6 +156,7 @@ object AutenticacionRepository {
                 // Si falla el borrado (p. ej. sin red), continuamos cerrando sesión
             }
             try {
+                limpiarEstadoLocalSesion()
                 auth.signOut()
             } catch (cancelacion: CancellationException) {
                 throw cancelacion
@@ -189,6 +194,7 @@ object AutenticacionRepository {
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            limpiarEstadoLocalSesion()
             auth.signOut()
             throw traducirErrorAuth(error, Res.string.repo_auth_error_sincronizar_google)
         }
@@ -208,8 +214,16 @@ object AutenticacionRepository {
         }
     }
 
-    suspend fun cerrarSesion() {
+    internal fun limpiarEstadoLocalSesion() {
         UsuarioRepository.limpiarCacheUsuario()
+        PerfilCacheSesion.limpiar()
+        MapaCamaraCache.limpiar()
+        ComercioCacheSesion.limpiar()
+        limpiarArchivosTemporalesSubida()
+    }
+
+    suspend fun cerrarSesion() {
+        limpiarEstadoLocalSesion()
         auth.signOut()
     }
 }
