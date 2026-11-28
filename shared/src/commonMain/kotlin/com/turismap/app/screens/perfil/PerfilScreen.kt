@@ -89,9 +89,14 @@ fun PerfilScreen(
     val nombreMostrar = state.obtenerNombreMostrar()
     val correoMostrar = state.obtenerCorreoMostrar()
 
-    val abrirGaleriaNativa = rememberSelectorImagen { uriLocal ->
-        state.actualizarFoto(uriLocal)
-    }
+    val abrirGaleriaNativa = rememberSelectorImagen(
+        onImagenSeleccionada = { uriLocal ->
+            state.actualizarFoto(uriLocal)
+        },
+        onError = { detalle ->
+            state.mostrarErrorSeleccionFoto(detalle)
+        }
+    )
 
     BoxWithConstraints(
         modifier = Modifier
@@ -120,18 +125,24 @@ fun PerfilScreen(
                 nombreMostrar = nombreMostrar,
                 correoMostrar = correoMostrar,
                 errorPerfil = state.errorPerfil,
+                subiendoFoto = state.subiendoFoto,
+                tipoFotoSubiendo = state.tipoFotoSeleccionada,
                 cantidadNotificacionesNoLeidas = cantidadNotificacionesNoLeidas,
                 paleta = paleta,
                 scrollOffsetProvider = { scrollState.value.toFloat() },
                 collapseProgressProvider = { collapseProgressState.value },
                 onAbrirNotificacionesClick = onAbrirNotificaciones,
                 onCambiarPortadaClick = {
-                    state.tipoFotoSeleccionada = "portada"
-                    abrirGaleriaNativa()
+                    if (!state.subiendoFoto) {
+                        state.tipoFotoSeleccionada = "portada"
+                        abrirGaleriaNativa()
+                    }
                 },
                 onCambiarFotoPerfilClick = {
-                    state.tipoFotoSeleccionada = "perfil"
-                    abrirGaleriaNativa()
+                    if (!state.subiendoFoto) {
+                        state.tipoFotoSeleccionada = "perfil"
+                        abrirGaleriaNativa()
+                    }
                 },
                 onEditarPerfilClick = { state.mostrarDialogoEditar = true },
                 modifier = Modifier.zIndex(0f)

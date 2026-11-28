@@ -118,6 +118,7 @@
     <string name="perfil_favoritos_tipo_destino">Destino turístico</string>
     <string name="perfil_favoritos_cd_quitar">Quitar de favoritos</string>
     <string name="perfil_foto_actualizada">¡Foto actualizada con éxito! ✅</string>
+    <string name="perfil_error_procesar_imagen">No se pudo procesar la imagen seleccionada.</string>
     <string name="perfil_favorito_eliminado">Eliminado de favoritos</string>
     <string name="perfil_actualizado">Perfil actualizado.</string>
     <string name="perfil_error_abrir_enlace">No se pudo abrir.</string>

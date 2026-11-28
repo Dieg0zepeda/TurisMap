@@ -1,8 +1,8 @@
 package com.turismap.app.data.cloudinary
 
-import android.content.Context
 import android.net.Uri
-import com.google.firebase.FirebaseApp
+import com.turismap.app.components.logDiagnosticoSubidaFoto
+import com.turismap.app.components.obtenerContextoAplicacionUploads
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -27,6 +27,7 @@ private sealed interface FuenteImagenLocal {
 
     data class Archivo(
         val archivo: File,
+        val tamanoBytes: Long,
         override val nombreArchivo: String,
         override val mimeType: String
     ) : FuenteImagenLocal
@@ -50,6 +51,7 @@ actual object CloudinaryUploader {
     actual suspend fun subirImagen(uriLocal: String): String {
         val uriLimpia = uriLocal.trim()
         if (uriLimpia.isEmpty()) {
+            logDiagnosticoSubidaFoto("Cloudinary", "URI local vacía al intentar subir imagen")
             throw crearExcepcionCloudinary(CloudinaryErrorTipo.ARCHIVO_INVALIDO)
         }
 
@@ -57,6 +59,10 @@ actual object CloudinaryUploader {
             withContext(Dispatchers.IO) {
                 currentCoroutineContext().ensureActive()
                 val fuente = resolverFuenteImagen(uriLimpia)
+                logDiagnosticoSubidaFoto(
+                    "Cloudinary",
+                    "Iniciando POST multipart (mime=${fuente.mimeType}, filename=${fuente.nombreArchivo})"
+                )
                 ejecutarSubidaMultipart(fuente)
             }
         } catch (error: CancellationException) {
@@ -64,16 +70,26 @@ actual object CloudinaryUploader {
         } catch (error: CloudinaryUploadException) {
             throw error
         } catch (_: ArchivoLocalInvalidoException) {
+            logDiagnosticoSubidaFoto("Cloudinary", "Archivo o URI local inválido o inaccesible")
             throw crearExcepcionCloudinary(CloudinaryErrorTipo.ARCHIVO_INVALIDO)
         } catch (_: ArchivoDemasiadoGrandeException) {
+            logDiagnosticoSubidaFoto("Cloudinary", "La imagen supera el límite máximo permitido")
             throw crearExcepcionCloudinary(CloudinaryErrorTipo.ARCHIVO_MUY_GRANDE)
         } catch (error: IOException) {
+            logDiagnosticoSubidaFoto("Cloudinary", "Error de red/IO durante la subida", error)
             throw crearExcepcionCloudinary(CloudinaryErrorTipo.RED, error)
         } catch (error: Exception) {
+            logDiagnosticoSubidaFoto("Cloudinary", "Error inesperado durante la subida", error)
             throw crearExcepcionCloudinary(CloudinaryErrorTipo.DESCONOCIDO, error)
         }
 
         if (respuesta.codigoHttp !in 200..299) {
+            val mensajeServidor = extraerMensajeErrorCloudinary(respuesta.cuerpo)
+                ?: respuesta.cuerpo.take(180).ifBlank { "sin cuerpo de error" }
+            logDiagnosticoSubidaFoto(
+                "Cloudinary",
+                "HTTP ${respuesta.codigoHttp} rechazado por Cloudinary: $mensajeServidor"
+            )
             val tipoError = clasificarErrorCloudinary(
                 codigoHttp = respuesta.codigoHttp,
                 cuerpoError = respuesta.cuerpo
@@ -81,19 +97,31 @@ actual object CloudinaryUploader {
             throw crearExcepcionCloudinary(tipoError)
         }
 
-        return extraerSecureUrlCloudinary(respuesta.cuerpo)
-            ?: throw crearExcepcionCloudinary(CloudinaryErrorTipo.RESPUESTA_INVALIDA)
+        val secureUrl = extraerSecureUrlCloudinary(respuesta.cuerpo)
+        if (secureUrl == null) {
+            logDiagnosticoSubidaFoto(
+                "Cloudinary",
+                "HTTP ${respuesta.codigoHttp} sin secure_url HTTPS válido en la respuesta JSON"
+            )
+            throw crearExcepcionCloudinary(CloudinaryErrorTipo.RESPUESTA_INVALIDA)
+        }
+
+        logDiagnosticoSubidaFoto("Cloudinary", "Subida completada (HTTP ${respuesta.codigoHttp})")
+        return secureUrl
     }
 
     private fun resolverFuenteImagen(uriLimpia: String): FuenteImagenLocal {
-        val parsedUri = Uri.parse(uriLimpia)
-        val esquema = parsedUri.scheme?.lowercase()
+        val origen = resolverOrigenImagenLocal(uriLimpia) ?: throw ArchivoLocalInvalidoException()
 
-        return when (esquema) {
-            null, "", "file" -> {
-                val ruta = if (esquema == "file") parsedUri.path else uriLimpia
-                val archivo = ruta?.takeIf(String::isNotBlank)?.let(::File)
-                    ?: throw ArchivoLocalInvalidoException()
+        return when (origen) {
+            is OrigenImagenLocal.ArchivoLocal -> {
+                var archivo = File(origen.rutaAbsoluta)
+                if (!archivo.exists() && uriLimpia.startsWith("file:", ignoreCase = true)) {
+                    val rutaUri = Uri.parse(uriLimpia).path
+                    if (!rutaUri.isNullOrBlank()) {
+                        archivo = File(rutaUri)
+                    }
+                }
                 if (!archivo.exists() || !archivo.isFile || !archivo.canRead()) {
                     throw ArchivoLocalInvalidoException()
                 }
@@ -104,34 +132,30 @@ actual object CloudinaryUploader {
                 if (tamano > CloudinaryConfig.MAX_UPLOAD_BYTES) {
                     throw ArchivoDemasiadoGrandeException()
                 }
-                val nombreSeguro = sanitizarNombreArchivo(archivo.name)
+                val mime = resolverMimeTypePorNombre(archivo.name)
                 FuenteImagenLocal.Archivo(
                     archivo = archivo,
-                    nombreArchivo = nombreSeguro,
-                    mimeType = resolverMimeTypePorNombre(nombreSeguro)
-                )
-            }
-
-            "content" -> {
-                val context = obtenerContextoAplicacion() ?: throw ArchivoLocalInvalidoException()
-                val contentResolver = context.contentResolver
-                val mime = contentResolver.getType(parsedUri)
-                    ?.lowercase()
-                    ?.takeIf { it.startsWith("image/") }
-                    ?: "image/jpeg"
-                val extension = when (mime) {
-                    "image/png" -> "png"
-                    "image/webp" -> "webp"
-                    else -> "jpg"
-                }
-                FuenteImagenLocal.Contenido(
-                    abrirStream = { contentResolver.openInputStream(parsedUri) },
-                    nombreArchivo = "imagen.$extension",
+                    tamanoBytes = tamano,
+                    nombreArchivo = resolverNombreMultipartPorMime(mime),
                     mimeType = mime
                 )
             }
 
-            else -> throw ArchivoLocalInvalidoException()
+            is OrigenImagenLocal.UriContenido -> {
+                val context = obtenerContextoAplicacionUploads()
+                    ?: throw ArchivoLocalInvalidoException()
+                val contentResolver = context.contentResolver
+                val parsedUri = Uri.parse(origen.uri)
+                val mime = contentResolver.getType(parsedUri)
+                    ?.lowercase()
+                    ?.takeIf { it.startsWith("image/") }
+                    ?: "image/jpeg"
+                FuenteImagenLocal.Contenido(
+                    abrirStream = { contentResolver.openInputStream(parsedUri) },
+                    nombreArchivo = resolverNombreMultipartPorMime(mime),
+                    mimeType = mime
+                )
+            }
         }
     }
 
@@ -173,7 +197,7 @@ actual object CloudinaryUploader {
             when (fuente) {
                 is FuenteImagenLocal.Archivo -> {
                     val longitudTotal =
-                        prefijoBytes.size.toLong() + fuente.archivo.length() + sufijoBytes.size.toLong()
+                        prefijoBytes.size.toLong() + fuente.tamanoBytes + sufijoBytes.size.toLong()
                     connection.setFixedLengthStreamingMode(longitudTotal)
                     BufferedOutputStream(connection.outputStream).use { output ->
                         output.write(prefijoBytes)
@@ -251,13 +275,6 @@ actual object CloudinaryUploader {
         }
     }
 
-    private fun sanitizarNombreArchivo(nombreOriginal: String): String {
-        val filtrado = nombreOriginal
-            .filter { it.isLetterOrDigit() || it == '.' || it == '_' || it == '-' }
-            .trim('.')
-        return if (filtrado.isBlank()) "imagen.jpg" else filtrado.take(80)
-    }
-
     private fun resolverMimeTypePorNombre(nombreArchivo: String): String {
         val nombreLower = nombreArchivo.lowercase()
         return when {
@@ -267,9 +284,9 @@ actual object CloudinaryUploader {
         }
     }
 
-    private fun obtenerContextoAplicacion(): Context? = try {
-        FirebaseApp.getInstance().applicationContext
-    } catch (_: Throwable) {
-        null
+    private fun resolverNombreMultipartPorMime(mimeType: String): String = when (mimeType.lowercase()) {
+        "image/png" -> "imagen.png"
+        "image/webp" -> "imagen.webp"
+        else -> "imagen.jpg"
     }
 }

@@ -1,6 +1,7 @@
 package com.turismap.app.data.repository
 
 import com.turismap.app.components.eliminarArchivoTemporalSubida
+import com.turismap.app.components.logDiagnosticoSubidaFoto
 import com.turismap.app.components.normalizarUrlImagenHttps
 import com.turismap.app.data.cloudinary.CloudinaryUploadException
 import com.turismap.app.data.cloudinary.CloudinaryUploader
@@ -208,8 +209,9 @@ object UsuarioRepository {
         val documento = referencia.get()
 
         if (!documento.exists) {
-            val fotoInicial = fotoUrl?.trim()
-                ?.takeIf(::esUrlFotoHttpsValida)
+            val fotoInicial = fotoUrl
+                ?.let(::normalizarUrlImagenHttps)
+                ?.takeIf { it.length <= MAX_LONGITUD_URL_FOTO }
                 .orEmpty()
             // Esquema cerrado permitido por firestore.rules (sin enviar campos no autorizados como telefono)
             referencia.set(
@@ -226,8 +228,10 @@ object UsuarioRepository {
         } else {
             val usuarioBD = documento.aUsuarioBDSeguro()
 
-            val fotoLimpia = fotoUrl?.trim()
-            if (usuarioBD != null && usuarioBD.fotoPerfil.isBlank() && !fotoLimpia.isNullOrBlank() && esUrlFotoHttpsValida(fotoLimpia)) {
+            val fotoLimpia = fotoUrl
+                ?.let(::normalizarUrlImagenHttps)
+                ?.takeIf { it.length <= MAX_LONGITUD_URL_FOTO }
+            if (usuarioBD != null && usuarioBD.fotoPerfil.isBlank() && !fotoLimpia.isNullOrBlank()) {
                 referencia.update("fotoPerfil" to fotoLimpia)
             }
         }
@@ -290,13 +294,18 @@ object UsuarioRepository {
             getString(Res.string.repo_error_ruta_imagen_invalida)
         }
 
+        val tipo = if (perfil) "perfil" else "portada"
+        logDiagnosticoSubidaFoto("UsuarioRepo", "Iniciando subida de foto ($tipo)")
+
         val urlSegura = try {
             CloudinaryUploader.subirImagen(uriLimpia)
         } catch (error: CancellationException) {
             throw error
         } catch (error: CloudinaryUploadException) {
+            logDiagnosticoSubidaFoto("UsuarioRepo", "CloudinaryUploader falló ($tipo): ${error.message}")
             throw error
         } catch (error: Exception) {
+            logDiagnosticoSubidaFoto("UsuarioRepo", "Error inesperado al subir foto ($tipo)", error)
             throw AutenticacionRepository.traducirErrorAuth(error, Res.string.repo_usuario_error_guardar_imagen)
         } finally {
             eliminarArchivoTemporalSubida(uriLimpia)
@@ -316,10 +325,26 @@ object UsuarioRepository {
 
         val campo = if (perfil) "fotoPerfil" else "fotoPortada"
         try {
-            firestore.collection("usuarios").document(uid).update(campo to urlLimpia)
+            val referencia = firestore.collection("usuarios").document(uid)
+            if (!perfilYaAsegurado(uid) && !referencia.get().exists) {
+                val user = Firebase.auth.currentUser
+                asegurarPerfil(
+                    email = user?.email.orEmpty(),
+                    nombre = user?.displayName.orEmpty(),
+                    fotoUrl = if (perfil) urlLimpia else user?.photoURL
+                )
+                if (perfil) {
+                    logDiagnosticoSubidaFoto("Firestore", "Documento de usuario creado con $campo inicial")
+                    return
+                }
+            }
+            // Cumple validUserUpdate en firestore.rules: actualiza únicamente fotoPerfil o fotoPortada
+            referencia.update(campo to urlLimpia)
+            logDiagnosticoSubidaFoto("Firestore", "Campo $campo actualizado correctamente")
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            logDiagnosticoSubidaFoto("Firestore", "Error al persistir $campo en Firestore", error)
             throw AutenticacionRepository.traducirErrorAuth(error, Res.string.repo_usuario_error_guardar_imagen)
         }
     }

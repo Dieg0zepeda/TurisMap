@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -11,8 +12,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.turismap.app.components.eliminarArchivoTemporalSubida
+import com.turismap.app.components.logDiagnosticoSubidaFoto
 import com.turismap.app.data.repository.AutenticacionRepository
 import com.turismap.app.data.repository.ComercioRepository
 import com.turismap.app.data.repository.LugaresRepository
@@ -41,6 +45,7 @@ import turismap.shared.generated.resources.perfil_error_cargar_favoritos
 import turismap.shared.generated.resources.perfil_error_cargar_favoritos_generico
 import turismap.shared.generated.resources.perfil_error_con_detalle
 import turismap.shared.generated.resources.perfil_error_generico
+import turismap.shared.generated.resources.perfil_error_procesar_imagen
 import turismap.shared.generated.resources.perfil_error_sin_sesion
 import turismap.shared.generated.resources.perfil_favorito_eliminado
 import turismap.shared.generated.resources.perfil_foto_actualizada
@@ -80,6 +85,7 @@ internal class PerfilState(
     private val coroutineScope: CoroutineScope,
     val snackbarHostState: SnackbarHostState,
     private val usuarioBDState: State<UsuarioBD?>,
+    private val tipoFotoSeleccionadaState: MutableState<String>,
     estaCargandoInicial: Boolean,
     visitasIniciales: Int,
     favoritosIniciales: List<ItemFavoritoUi>,
@@ -107,7 +113,11 @@ internal class PerfilState(
     var enviandoRecuperacion by mutableStateOf(false)
     var guardandoPerfil by mutableStateOf(false)
     var subiendoFoto by mutableStateOf(false)
-    var tipoFotoSeleccionada by mutableStateOf("perfil")
+    var tipoFotoSeleccionada: String
+        get() = tipoFotoSeleccionadaState.value
+        set(value) {
+            tipoFotoSeleccionadaState.value = value
+        }
 
     val requiereContrasenaParaEliminar: Boolean
         get() = AutenticacionRepository.usuarioUsaProveedorContrasena()
@@ -154,8 +164,27 @@ internal class PerfilState(
             else -> "—"
         }
 
+    fun mostrarErrorSeleccionFoto(detalle: String? = null) {
+        coroutineScope.launch {
+            val detalleLimpio = detalle?.trim()?.takeIf { it.isNotEmpty() }
+            val mensaje = if (detalleLimpio != null) {
+                getString(Res.string.perfil_error_con_detalle, detalleLimpio)
+            } else {
+                getString(Res.string.perfil_error_procesar_imagen)
+            }
+            snackbarHostState.showSnackbar(mensaje)
+        }
+    }
+
     fun actualizarFoto(uriLocal: String) {
-        if (subiendoFoto || uriLocal.isBlank()) return
+        if (subiendoFoto) {
+            eliminarArchivoTemporalSubida(uriLocal)
+            return
+        }
+        if (uriLocal.isBlank()) {
+            mostrarErrorSeleccionFoto()
+            return
+        }
         val esPerfil = tipoFotoSeleccionada == "perfil"
         subiendoFoto = true
         coroutineScope.launch {
@@ -165,6 +194,11 @@ internal class PerfilState(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                logDiagnosticoSubidaFoto(
+                    "PerfilState",
+                    "Error al actualizar foto (perfil=$esPerfil)",
+                    error
+                )
                 val detalle = error.message?.takeIf { it.isNotBlank() }
                 val mensaje = if (detalle != null) {
                     getString(Res.string.perfil_error_con_detalle, detalle)
@@ -351,8 +385,15 @@ internal fun rememberPerfilState(): PerfilState {
     // 1. Observación reactiva centralizada del usuario desde Firestore (sin mutaciones en composición)
     val usuarioBDState = UsuarioRepository.usuarioActualFlow.collectAsState()
     val idUsuarioActual = UsuarioRepository.obtenerIdUsuarioActual()
+    val tipoFotoSeleccionadaState = rememberSaveable(idUsuarioActual) { mutableStateOf("perfil") }
 
-    val state = remember(idUsuarioActual, coroutineScope, snackbarHostState, usuarioBDState) {
+    val state = remember(
+        idUsuarioActual,
+        coroutineScope,
+        snackbarHostState,
+        usuarioBDState,
+        tipoFotoSeleccionadaState
+    ) {
         val usuarioInicial = usuarioBDState.value
         val favoritosEnCache = intentarResolverFavoritosEnCache(
             uid = idUsuarioActual,
@@ -362,6 +403,7 @@ internal fun rememberPerfilState(): PerfilState {
             coroutineScope = coroutineScope,
             snackbarHostState = snackbarHostState,
             usuarioBDState = usuarioBDState,
+            tipoFotoSeleccionadaState = tipoFotoSeleccionadaState,
             estaCargandoInicial = usuarioInicial == null,
             visitasIniciales = UsuarioRepository.visitasEnCache(idUsuarioActual) ?: 0,
             favoritosIniciales = favoritosEnCache?.first.orEmpty(),
