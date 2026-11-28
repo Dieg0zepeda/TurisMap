@@ -516,4 +516,31 @@
     <string name="notificaciones_tiempo_horas">%1$d h ago</string>
     <string name="notificaciones_tiempo_dias">%1$d d ago</string>
     <string name="notificaciones_negocio_fallback">your business</string>
+
+    <!-- Additional business request validations -->
+    <string name="repo_error_sitio_web_longitud">Website URL cannot exceed 300 characters.</string>
+    <string name="repo_error_horario_longitud">Schedule cannot exceed 500 characters.</string>
+    <string name="repo_error_coordenadas_origen">Select a valid location on the map.</string>
+
+    <!-- Legal links (Privacy Policy & Terms) -->
+    <string name="legal_politica_privacidad">Privacy Policy</string>
+    <string name="legal_terminos_condiciones">Terms and Conditions</string>
+    <string name="legal_error_abrir_enlace">Could not open the link on this device.</string>
+    <string name="perfil_opcion_privacidad_subtitulo">Learn how we protect and use your data</string>
+    <string name="perfil_opcion_terminos_subtitulo">Review TurisMap terms of service</string>
+
+    <!-- Account and data deletion -->
+    <string name="perfil_btn_eliminar_cuenta">Delete account</string>
+    <string name="perfil_opcion_eliminar_subtitulo">Permanently delete your account and data</string>
+    <string name="perfil_eliminar_titulo">Delete your account?</string>
+    <string name="perfil_eliminar_descripcion">This action is permanent and will delete your profile, favorites, visit history, and saved photos. It cannot be undone.</string>
+    <string name="perfil_eliminar_instruccion_contrasena">For security, enter your current password to confirm.</string>
+    <string name="perfil_eliminar_instruccion_google">For security, we will verify your Google account before deleting your data.</string>
+    <string name="perfil_eliminar_contrasena_label">Current password</string>
+    <string name="perfil_eliminar_confirmar">Delete permanently</string>
+    <string name="perfil_eliminar_procesando">Deleting…</string>
+    <string name="repo_auth_error_contrasena_actual_requerida">Enter your current password to confirm deletion.</string>
+    <string name="repo_auth_error_sesion_reciente_requerida">For security, please sign out and sign in again before deleting your account.</string>
+    <string name="repo_auth_error_cuenta_google_distinta">You must verify the same Google account you signed in with.</string>
+    <string name="repo_auth_error_eliminar_cuenta">Could not delete the account. Please try again.</string>
 </resources>

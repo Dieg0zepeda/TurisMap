@@ -17,10 +17,14 @@ actual fun RemoteImage(
     modifier: Modifier,
     contentScale: ContentScale
 ) {
+    val urlSegura = normalizarUrlImagenHttps(url) ?: run {
+        Box(modifier = modifier)
+        return
+    }
     Box(
         modifier = modifier.background(Color.Gray),
         contentAlignment = Alignment.Center
     ) {
-        Text("iOS Image: $url")
+        Text("iOS Image: $urlSegura")
     }
 }

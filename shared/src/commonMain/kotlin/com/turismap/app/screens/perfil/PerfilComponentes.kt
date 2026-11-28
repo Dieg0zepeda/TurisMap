@@ -24,7 +24,10 @@ import com.turismap.app.theme.TerracotaTextoAdaptable
 import com.turismap.app.theme.VerdeTextoAdaptable
 import org.jetbrains.compose.resources.stringResource
 import turismap.shared.generated.resources.Res
+import turismap.shared.generated.resources.legal_politica_privacidad
+import turismap.shared.generated.resources.legal_terminos_condiciones
 import turismap.shared.generated.resources.perfil_btn_cerrar_sesion
+import turismap.shared.generated.resources.perfil_btn_eliminar_cuenta
 import turismap.shared.generated.resources.perfil_estadistica_favoritos
 import turismap.shared.generated.resources.perfil_estadistica_visitas
 import turismap.shared.generated.resources.perfil_negocios_badge
@@ -32,6 +35,9 @@ import turismap.shared.generated.resources.perfil_negocios_descripcion
 import turismap.shared.generated.resources.perfil_negocios_titulo
 import turismap.shared.generated.resources.perfil_negocios_ver_planes
 import turismap.shared.generated.resources.perfil_opcion_contrasena_subtitulo
+import turismap.shared.generated.resources.perfil_opcion_eliminar_subtitulo
+import turismap.shared.generated.resources.perfil_opcion_privacidad_subtitulo
+import turismap.shared.generated.resources.perfil_opcion_terminos_subtitulo
 import turismap.shared.generated.resources.perfil_privacidad_cambiar_contrasena
 import turismap.shared.generated.resources.perfil_privacidad_enviando
 import turismap.shared.generated.resources.perfil_seccion_cuenta_seguridad
@@ -156,10 +162,17 @@ internal fun TarjetaTurisMapNegocios(
 internal fun SeccionConfiguracionPerfil(
     enviandoRecuperacion: Boolean,
     cerrandoSesion: Boolean,
+    eliminandoCuenta: Boolean,
     paleta: PerfilPaleta,
     onCambiarContrasenaClick: () -> Unit,
+    onPoliticaPrivacidadClick: () -> Unit,
+    onTerminosClick: () -> Unit,
+    onEliminarCuentaClick: () -> Unit,
     onCerrarSesionClick: () -> Unit
 ) {
+    val accionesHabilitadas = !cerrandoSesion && !eliminandoCuenta
+    val colorDestructivo = MaterialTheme.colorScheme.error
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -189,9 +202,40 @@ internal fun SeccionConfiguracionPerfil(
                 subtitulo = stringResource(Res.string.perfil_opcion_contrasena_subtitulo),
                 colorTexto = paleta.colorTextoPrincipal,
                 colorIcono = paleta.colorTextoPrincipal,
-                habilitado = !cerrandoSesion,
+                habilitado = accionesHabilitadas,
                 cargando = enviandoRecuperacion,
                 onClick = onCambiarContrasenaClick
+            )
+            HorizontalDivider(color = paleta.colorDivisor)
+            ItemMenuOpcion(
+                icono = Icons.Default.PrivacyTip,
+                titulo = stringResource(Res.string.legal_politica_privacidad),
+                subtitulo = stringResource(Res.string.perfil_opcion_privacidad_subtitulo),
+                colorTexto = paleta.colorTextoPrincipal,
+                colorIcono = paleta.colorTextoPrincipal,
+                habilitado = accionesHabilitadas,
+                onClick = onPoliticaPrivacidadClick
+            )
+            HorizontalDivider(color = paleta.colorDivisor)
+            ItemMenuOpcion(
+                icono = Icons.Default.Description,
+                titulo = stringResource(Res.string.legal_terminos_condiciones),
+                subtitulo = stringResource(Res.string.perfil_opcion_terminos_subtitulo),
+                colorTexto = paleta.colorTextoPrincipal,
+                colorIcono = paleta.colorTextoPrincipal,
+                habilitado = accionesHabilitadas,
+                onClick = onTerminosClick
+            )
+            HorizontalDivider(color = paleta.colorDivisor)
+            ItemMenuOpcion(
+                icono = Icons.Default.DeleteForever,
+                titulo = stringResource(Res.string.perfil_btn_eliminar_cuenta),
+                subtitulo = stringResource(Res.string.perfil_opcion_eliminar_subtitulo),
+                colorTexto = colorDestructivo,
+                colorIcono = colorDestructivo,
+                habilitado = accionesHabilitadas,
+                cargando = eliminandoCuenta,
+                onClick = onEliminarCuentaClick
             )
         }
 
@@ -205,7 +249,7 @@ internal fun SeccionConfiguracionPerfil(
             colors = ButtonDefaults.outlinedButtonColors(contentColor = TerracotaTextoAdaptable),
             border = BorderStroke(1.5.dp, TerracotaTextoAdaptable),
             shape = RoundedCornerShape(16.dp),
-            enabled = !cerrandoSesion
+            enabled = accionesHabilitadas
         ) {
             if (cerrandoSesion) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = TerracotaTextoAdaptable)
@@ -306,6 +350,7 @@ private fun ItemMenuOpcion(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clickable(enabled = habilitado && !cargando, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically

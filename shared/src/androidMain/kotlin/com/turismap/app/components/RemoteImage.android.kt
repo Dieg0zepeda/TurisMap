@@ -1,6 +1,7 @@
 package com.turismap.app.components
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -52,16 +53,19 @@ actual fun RemoteImage(
     modifier: Modifier,
     contentScale: ContentScale
 ) {
+    val urlSegura = normalizarUrlImagenHttps(url) ?: run {
+        Box(modifier = modifier)
+        return
+    }
     val appContext = LocalContext.current.applicationContext
-    val urlLimpia = url.trim()
     val imageLoader = remember(appContext) {
         obtenerImageLoaderCompartido(appContext)
     }
-    val imageRequest = remember(appContext, urlLimpia) {
+    val imageRequest = remember(appContext, urlSegura) {
         ImageRequest.Builder(appContext)
-            .data(urlLimpia)
-            .memoryCacheKey(urlLimpia)
-            .diskCacheKey(urlLimpia)
+            .data(urlSegura)
+            .memoryCacheKey(urlSegura)
+            .diskCacheKey(urlSegura)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .build()

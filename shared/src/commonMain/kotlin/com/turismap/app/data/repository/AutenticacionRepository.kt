@@ -4,6 +4,7 @@ import com.turismap.app.MapaCamaraCache
 import com.turismap.app.components.limpiarArchivosTemporalesSubida
 import com.turismap.app.screens.perfil.PerfilCacheSesion
 import dev.gitlive.firebase.Firebase
+import dev.gitlive.firebase.auth.EmailAuthProvider
 import dev.gitlive.firebase.auth.FirebaseUser
 import dev.gitlive.firebase.auth.GoogleAuthProvider
 import dev.gitlive.firebase.auth.auth
@@ -11,7 +12,9 @@ import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import turismap.shared.generated.resources.Res
+import turismap.shared.generated.resources.perfil_error_sin_sesion
 import turismap.shared.generated.resources.repo_auth_error_cargar_perfil
+import turismap.shared.generated.resources.repo_auth_error_contrasena_actual_requerida
 import turismap.shared.generated.resources.repo_auth_error_contrasena_debil
 import turismap.shared.generated.resources.repo_auth_error_contrasena_longitud
 import turismap.shared.generated.resources.repo_auth_error_correo_en_uso
@@ -21,13 +24,16 @@ import turismap.shared.generated.resources.repo_auth_error_crear_cuenta
 import turismap.shared.generated.resources.repo_auth_error_credenciales_invalidas
 import turismap.shared.generated.resources.repo_auth_error_credenciales_vacias
 import turismap.shared.generated.resources.repo_auth_error_cuenta_deshabilitada
+import turismap.shared.generated.resources.repo_auth_error_cuenta_google_distinta
 import turismap.shared.generated.resources.repo_auth_error_demasiados_intentos
+import turismap.shared.generated.resources.repo_auth_error_eliminar_cuenta
 import turismap.shared.generated.resources.repo_auth_error_enviar_recuperacion
 import turismap.shared.generated.resources.repo_auth_error_google
 import turismap.shared.generated.resources.repo_auth_error_guardar_perfil
 import turismap.shared.generated.resources.repo_auth_error_iniciar_sesion
 import turismap.shared.generated.resources.repo_auth_error_nombre_longitud
 import turismap.shared.generated.resources.repo_auth_error_permisos
+import turismap.shared.generated.resources.repo_auth_error_sesion_reciente_requerida
 import turismap.shared.generated.resources.repo_auth_error_sin_conexion
 import turismap.shared.generated.resources.repo_auth_error_sincronizar_google
 import turismap.shared.generated.resources.repo_error_auth_usuario_creado_no_devuelto
@@ -40,6 +46,12 @@ object AutenticacionRepository {
 
     val usuarioActual: FirebaseUser?
         get() = auth.currentUser
+
+    fun usuarioUsaProveedorContrasena(): Boolean =
+        auth.currentUser?.providerData?.any { it.providerId == "password" } == true
+
+    fun usuarioUsaProveedorGoogle(): Boolean =
+        auth.currentUser?.providerData?.any { it.providerId == "google.com" } == true
 
     internal suspend fun traducirErrorAuth(
         error: Throwable,
@@ -75,6 +87,13 @@ object AutenticacionRepository {
                 Res.string.repo_auth_error_permisos
             msg.contains("user-disabled") ->
                 Res.string.repo_auth_error_cuenta_deshabilitada
+            msg.contains("requires-recent-login") ||
+                msg.contains("recent_login") ||
+                msg.contains("cred_too_old") ||
+                msg.contains("requires recent authentication") ->
+                Res.string.repo_auth_error_sesion_reciente_requerida
+            msg.contains("user-mismatch") || msg.contains("user_mismatch") ->
+                Res.string.repo_auth_error_cuenta_google_distinta
             else -> porDefectoRes
         }
         return IllegalStateException(getString(recurso), error)
@@ -225,5 +244,68 @@ object AutenticacionRepository {
     suspend fun cerrarSesion() {
         limpiarEstadoLocalSesion()
         auth.signOut()
+    }
+
+    /**
+     * Elimina de forma segura la cuenta y todos los datos del usuario autenticado:
+     * 1. Reautentica ANTES de borrar cualquier documento o archivo (correo/contraseña o Google).
+     *    Si no hay credencial de reautenticación reciente, aborta sin borrar datos.
+     * 2. Elimina `perfil.jpg` y `portada.jpg` en Firebase Storage (ignorando si no existen).
+     * 3. Elimina `historial_rutas`, `notificaciones` y el documento `usuarios/{uid}` en Firestore.
+     * 4. Limpia el estado local de sesión y elimina la cuenta en Firebase Auth.
+     */
+    suspend fun eliminarCuentaActual(
+        contrasenaActual: String? = null,
+        googleIdToken: String? = null
+    ) {
+        val usuario = auth.currentUser
+            ?: throw IllegalStateException(getString(Res.string.perfil_error_sin_sesion))
+
+        // 1. Reautenticar antes de borrar cualquier documento o archivo
+        if (usuarioUsaProveedorContrasena()) {
+            val clave = contrasenaActual.orEmpty()
+            require(clave.isNotBlank()) {
+                getString(Res.string.repo_auth_error_contrasena_actual_requerida)
+            }
+            val correo = usuario.email?.trim()?.takeIf(String::isNotBlank)
+                ?: throw IllegalStateException(getString(Res.string.repo_auth_error_sesion_reciente_requerida))
+            try {
+                usuario.reauthenticate(EmailAuthProvider.credential(correo, clave))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                throw traducirErrorAuth(error, Res.string.repo_auth_error_eliminar_cuenta)
+            }
+        } else if (!googleIdToken.isNullOrBlank()) {
+            try {
+                val credencial = GoogleAuthProvider.credential(idToken = googleIdToken, accessToken = null)
+                usuario.reauthenticate(credencial)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                throw traducirErrorAuth(error, Res.string.repo_auth_error_sesion_reciente_requerida)
+            }
+        } else {
+            throw IllegalStateException(getString(Res.string.repo_auth_error_sesion_reciente_requerida))
+        }
+
+        // 2 y 3. Borrar fotos en Storage y documentos en Firestore
+        try {
+            UsuarioRepository.eliminarDatosUsuarioActual(usuario.uid)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            throw traducirErrorAuth(error, Res.string.repo_auth_error_eliminar_cuenta)
+        }
+
+        // 4. Limpiar estado local de sesión y eliminar cuenta de Firebase Auth
+        limpiarEstadoLocalSesion()
+        try {
+            usuario.delete()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            throw traducirErrorAuth(error, Res.string.repo_auth_error_eliminar_cuenta)
+        }
     }
 }

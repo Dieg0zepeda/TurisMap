@@ -30,11 +30,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import org.jetbrains.compose.resources.getString
 import turismap.shared.generated.resources.Res
+import turismap.shared.generated.resources.comercio_error_sitio_web_https
 import turismap.shared.generated.resources.repo_error_calificacion_rango
 import turismap.shared.generated.resources.repo_error_categoria_requerida
+import turismap.shared.generated.resources.repo_error_coordenadas_origen
 import turismap.shared.generated.resources.repo_error_correo_no_coincide
 import turismap.shared.generated.resources.repo_error_descripcion_longitud
 import turismap.shared.generated.resources.repo_error_direccion_longitud
+import turismap.shared.generated.resources.repo_error_horario_longitud
 import turismap.shared.generated.resources.repo_error_latitud_rango
 import turismap.shared.generated.resources.repo_error_longitud_rango
 import turismap.shared.generated.resources.repo_error_nombre_completo_longitud
@@ -43,6 +46,7 @@ import turismap.shared.generated.resources.repo_error_plan_requerido
 import turismap.shared.generated.resources.repo_error_sesion_enviar_solicitud
 import turismap.shared.generated.resources.repo_error_sesion_publicar_resena
 import turismap.shared.generated.resources.repo_error_sesion_sin_correo
+import turismap.shared.generated.resources.repo_error_sitio_web_longitud
 import turismap.shared.generated.resources.repo_error_telefono_longitud
 import turismap.shared.generated.resources.repo_error_ubicacion_longitud
 import kotlin.time.Clock
@@ -733,11 +737,28 @@ object ComercioRepository {
         require(telefono.trim().length in 1..40) {
             getString(Res.string.repo_error_telefono_longitud)
         }
+        val sitioWebLimpio = sitioWeb.trim()
+        require(sitioWebLimpio.length <= 300) {
+            getString(Res.string.repo_error_sitio_web_longitud)
+        }
+        require(
+            sitioWebLimpio.isEmpty() ||
+                (!sitioWebLimpio.any(Char::isWhitespace) && sitioWebLimpio.startsWith("https://", ignoreCase = true))
+        ) {
+            getString(Res.string.comercio_error_sitio_web_https)
+        }
+        val horarioLimpio = horario.trim()
+        require(horarioLimpio.length <= 500) {
+            getString(Res.string.repo_error_horario_longitud)
+        }
         require(coordenadas.latitud.isFinite() && coordenadas.latitud in -90.0..90.0) {
             getString(Res.string.repo_error_latitud_rango)
         }
         require(coordenadas.longitud.isFinite() && coordenadas.longitud in -180.0..180.0) {
             getString(Res.string.repo_error_longitud_rango)
+        }
+        require(coordenadas.latitud != 0.0 || coordenadas.longitud != 0.0) {
+            getString(Res.string.repo_error_coordenadas_origen)
         }
 
         val referencia = firestore.collection("solicitudes_comercio").document(Uuid.random().toString())
@@ -753,8 +774,8 @@ object ComercioRepository {
                 "descripcion" to descripcion.trim(),
                 "direccion" to direccion.trim(),
                 "telefono" to telefono.trim(),
-                "sitioWeb" to sitioWeb.trim(),
-                "horario" to horario.trim(),
+                "sitioWeb" to sitioWebLimpio,
+                "horario" to horarioLimpio,
                 "planId" to planIdLimpio,
                 "coordenadas" to mapOf(
                     "latitud" to coordenadas.latitud,

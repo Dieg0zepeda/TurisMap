@@ -181,6 +181,7 @@ fun App(
                         controladorNavegacion = controladorNavegacion,
                         modificador = Modifier.padding(paddingValues),
                         cantidadNotificacionesNoLeidas = cantidadNotificacionesNoLeidas,
+                        onSolicitarGoogleSignIn = onSolicitarGoogleSignIn,
                         onCerrarSesion = onCerrarSesion
                     )
                 }
