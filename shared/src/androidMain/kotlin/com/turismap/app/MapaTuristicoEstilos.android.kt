@@ -51,16 +51,7 @@ import com.google.maps.android.clustering.ClusterItem
 import com.turismap.app.data.models.CategoriaAtractivoPublico
 import com.turismap.app.screens.mapa.MarcadorMapa
 
-internal val CENTRO_RUTA_PREDETERMINADO = LatLng(13.8697, -89.8486)
-
-internal val TRAYECTO_RUTA_FLORES = listOf(
-    LatLng(13.9214, -89.8450),
-    LatLng(13.8703, -89.8486),
-    LatLng(13.8569, -89.8028),
-    LatLng(13.8417, -89.7456),
-    LatLng(13.8306, -89.7547),
-    LatLng(13.7778, -89.7361)
-)
+internal val CENTRO_RUTA_PREDETERMINADO = LatLng(13.8496, -89.7905)
 
 internal val LIMITES_EL_SALVADOR = LatLngBounds(
     LatLng(13.1000, -90.1500),
@@ -69,15 +60,31 @@ internal val LIMITES_EL_SALVADOR = LatLngBounds(
 
 internal const val ESTILO_MAPA_OSCURO = """
 [
+  { "elementType": "geometry", "stylers": [{ "color": "#14181B" }] },
+  { "elementType": "labels.text.fill", "stylers": [{ "color": "#7B8794" }] },
+  { "elementType": "labels.text.stroke", "stylers": [{ "color": "#101417" }] },
+  { "featureType": "landscape.natural", "elementType": "geometry", "stylers": [{ "color": "#192620" }] },
   { "featureType": "poi", "stylers": [{ "visibility": "off" }] },
-  { "elementType": "geometry", "stylers": [{ "color": "#242f3e" }] },
-  { "elementType": "labels.text.fill", "stylers": [{ "color": "#746855" }] },
-  { "elementType": "labels.text.stroke", "stylers": [{ "color": "#242f3e" }] },
-  { "featureType": "administrative.locality", "stylers": [{ "color": "#d59563" }] },
-  { "featureType": "road", "elementType": "geometry", "stylers": [{ "color": "#38414e" }] },
-  { "featureType": "road", "elementType": "geometry.stroke", "stylers": [{ "color": "#212a37" }] },
-  { "featureType": "road", "elementType": "labels.text.fill", "stylers": [{ "color": "#9ca5b3" }] },
-  { "featureType": "water", "elementType": "geometry", "stylers": [{ "color": "#17263c" }] }
+  { "featureType": "poi.business", "stylers": [{ "visibility": "off" }] },
+  { "featureType": "poi.park", "elementType": "geometry", "stylers": [{ "visibility": "on" }, { "color": "#192620" }] },
+  { "featureType": "water", "elementType": "geometry", "stylers": [{ "color": "#0E1B26" }] },
+  { "featureType": "water", "elementType": "labels.text.fill", "stylers": [{ "color": "#7B8794" }] },
+  { "featureType": "water", "elementType": "labels.text.stroke", "stylers": [{ "color": "#101417" }] },
+  { "featureType": "road", "elementType": "geometry", "stylers": [{ "color": "#20272E" }] },
+  { "featureType": "road", "elementType": "geometry.stroke", "stylers": [{ "color": "#14181B" }] },
+  { "featureType": "road.local", "elementType": "geometry.fill", "stylers": [{ "color": "#20272E" }] },
+  { "featureType": "road.arterial", "elementType": "geometry.fill", "stylers": [{ "color": "#334155" }] },
+  { "featureType": "road.arterial", "elementType": "geometry.stroke", "stylers": [{ "color": "#1E293B" }] },
+  { "featureType": "road.highway", "elementType": "geometry.fill", "stylers": [{ "color": "#334155" }] },
+  { "featureType": "road.highway", "elementType": "geometry.stroke", "stylers": [{ "color": "#1E293B" }] },
+  { "featureType": "road", "elementType": "labels.text.fill", "stylers": [{ "color": "#7B8794" }] },
+  { "featureType": "road", "elementType": "labels.text.stroke", "stylers": [{ "color": "#101417" }] },
+  { "featureType": "administrative.locality", "elementType": "labels.text.fill", "stylers": [{ "color": "#E5E9F0" }] },
+  { "featureType": "administrative.locality", "elementType": "labels.text.stroke", "stylers": [{ "color": "#101417" }] },
+  { "featureType": "administrative.neighborhood", "elementType": "labels.text.fill", "stylers": [{ "color": "#7B8794" }] },
+  { "featureType": "administrative.neighborhood", "elementType": "labels.text.stroke", "stylers": [{ "color": "#101417" }] },
+  { "featureType": "administrative.land_parcel", "elementType": "labels.text.fill", "stylers": [{ "color": "#7B8794" }] },
+  { "featureType": "administrative.land_parcel", "elementType": "labels.text.stroke", "stylers": [{ "color": "#101417" }] }
 ]
 """
 

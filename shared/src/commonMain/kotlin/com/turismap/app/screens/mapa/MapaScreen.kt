@@ -1,5 +1,6 @@
 package com.turismap.app.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import com.turismap.app.screens.mapa.ModalCapasMapa
 import com.turismap.app.screens.mapa.TarjetaMarcadorMapa
 import com.turismap.app.screens.mapa.rememberMapaPaleta
 import com.turismap.app.screens.mapa.rememberMapaState
+import com.turismap.app.theme.GrisFondo
 import org.jetbrains.compose.resources.stringResource
 import turismap.shared.generated.resources.Res
 import turismap.shared.generated.resources.btn_reintentar
@@ -51,7 +53,11 @@ fun MapaScreen(
         zoomInicial = zoomInicial
     )
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(GrisFondo)
+    ) {
         val alturaMaximaTarjeta = maxHeight * 0.65f
 
         // 1. Google Maps / Mapa Turístico con marcadores tipados y preservación de cámara
