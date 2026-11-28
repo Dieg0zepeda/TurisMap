@@ -216,6 +216,7 @@
     <string name="mapa_buscar_placeholder_completo">Search towns, businesses, and attractions...</string>
     <string name="mapa_cd_limpiar_busqueda">Clear search</string>
     <string name="mapa_cd_opciones_capas">Map options and layers</string>
+    <string name="mapa_cd_mi_ubicacion">Center on my location</string>
     <string name="mapa_busqueda_sin_resultados">No results for “%1$s”</string>
     <string name="mapa_busqueda_sin_resultados_ayuda">Try searching by business name, category, or town.</string>
     <string name="mapa_tipo_comercio">Business</string>

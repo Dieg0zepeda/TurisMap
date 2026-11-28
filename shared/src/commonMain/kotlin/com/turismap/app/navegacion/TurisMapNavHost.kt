@@ -1,5 +1,7 @@
 package com.turismap.app.navegacion
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,6 +59,9 @@ private val RUTAS_PESTANAS_PRINCIPALES = listOf(
 private fun esRutaPestanaPrincipal(ruta: String?): Boolean =
     ruta != null && RUTAS_PESTANAS_PRINCIPALES.any { base -> ruta.startsWith(base) }
 
+private fun esRutaMapa(ruta: String?): Boolean =
+    ruta == Pantalla.Mapa.ruta || ruta?.startsWith("${Pantalla.Mapa.ruta}?") == true
+
 @Composable
 fun TurisMapNavHost(
     controladorNavegacion: NavHostController = rememberNavController(),
@@ -76,41 +81,61 @@ fun TurisMapNavHost(
         startDestination = destinoInicial,
         modifier = modificador,
         enterTransition = {
-            if (esRutaPestanaPrincipal(initialState.destination.route) &&
-                esRutaPestanaPrincipal(targetState.destination.route)
-            ) {
-                fadeIn(animationSpec = tween(durationMillis = 120))
-            } else {
-                fadeIn(animationSpec = tween(durationMillis = 190)) +
-                    slideInHorizontally(animationSpec = tween(durationMillis = 200)) { it / 12 }
+            when {
+                esRutaMapa(initialState.destination.route) ||
+                    esRutaMapa(targetState.destination.route) ->
+                    EnterTransition.None
+
+                esRutaPestanaPrincipal(initialState.destination.route) &&
+                    esRutaPestanaPrincipal(targetState.destination.route) ->
+                    fadeIn(animationSpec = tween(durationMillis = 150))
+
+                else ->
+                    fadeIn(animationSpec = tween(durationMillis = 180)) +
+                        slideInHorizontally(animationSpec = tween(durationMillis = 200)) { it / 12 }
             }
         },
         exitTransition = {
-            if (esRutaPestanaPrincipal(initialState.destination.route) &&
-                esRutaPestanaPrincipal(targetState.destination.route)
-            ) {
-                fadeOut(animationSpec = tween(durationMillis = 120))
-            } else {
-                fadeOut(animationSpec = tween(durationMillis = 160))
+            when {
+                esRutaMapa(initialState.destination.route) ||
+                    esRutaMapa(targetState.destination.route) ->
+                    ExitTransition.None
+
+                esRutaPestanaPrincipal(initialState.destination.route) &&
+                    esRutaPestanaPrincipal(targetState.destination.route) ->
+                    fadeOut(animationSpec = tween(durationMillis = 150))
+
+                else ->
+                    fadeOut(animationSpec = tween(durationMillis = 150))
             }
         },
         popEnterTransition = {
-            if (esRutaPestanaPrincipal(initialState.destination.route) &&
-                esRutaPestanaPrincipal(targetState.destination.route)
-            ) {
-                fadeIn(animationSpec = tween(durationMillis = 120))
-            } else {
-                fadeIn(animationSpec = tween(durationMillis = 180))
+            when {
+                esRutaMapa(initialState.destination.route) ||
+                    esRutaMapa(targetState.destination.route) ->
+                    EnterTransition.None
+
+                esRutaPestanaPrincipal(initialState.destination.route) &&
+                    esRutaPestanaPrincipal(targetState.destination.route) ->
+                    fadeIn(animationSpec = tween(durationMillis = 150))
+
+                else ->
+                    fadeIn(animationSpec = tween(durationMillis = 160))
             }
         },
         popExitTransition = {
-            if (esRutaPestanaPrincipal(initialState.destination.route) &&
-                esRutaPestanaPrincipal(targetState.destination.route)
-            ) {
-                fadeOut(animationSpec = tween(durationMillis = 120))
-            } else {
-                fadeOut(animationSpec = tween(durationMillis = 180)) +
-                    slideOutHorizontally(animationSpec = tween(durationMillis = 180)) { it / 12 }
+            when {
+                esRutaMapa(initialState.destination.route) ||
+                    esRutaMapa(targetState.destination.route) ->
+                    ExitTransition.None
+
+                esRutaPestanaPrincipal(initialState.destination.route) &&
+                    esRutaPestanaPrincipal(targetState.destination.route) ->
+                    fadeOut(animationSpec = tween(durationMillis = 150))
+
+                else ->
+                    fadeOut(animationSpec = tween(durationMillis = 180)) +
+                        slideOutHorizontally(animationSpec = tween(durationMillis = 180)) { it / 12 }
             }
         }
     ) {

@@ -216,6 +216,7 @@
     <string name="mapa_buscar_placeholder_completo">Buscar pueblos, comercios y atractivos...</string>
     <string name="mapa_cd_limpiar_busqueda">Limpiar búsqueda</string>
     <string name="mapa_cd_opciones_capas">Opciones y Capas del Mapa</string>
+    <string name="mapa_cd_mi_ubicacion">Centrar en mi ubicación</string>
     <string name="mapa_busqueda_sin_resultados">Sin resultados para «%1$s»</string>
     <string name="mapa_busqueda_sin_resultados_ayuda">Prueba con el nombre del comercio, categoría o municipio.</string>
     <string name="mapa_tipo_comercio">Comercio</string>
