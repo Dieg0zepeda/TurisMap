@@ -79,7 +79,6 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.gitlive.firebase.firestore)
             implementation(libs.gitlive.firebase.auth)
-            implementation(libs.gitlive.firebase.storage)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

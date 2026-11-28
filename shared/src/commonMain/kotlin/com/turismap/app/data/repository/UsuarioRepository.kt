@@ -1,13 +1,14 @@
 package com.turismap.app.data.repository
 
 import com.turismap.app.components.eliminarArchivoTemporalSubida
-import com.turismap.app.components.getFirebaseFile
+import com.turismap.app.data.cloudinary.CloudinaryUploadException
+import com.turismap.app.data.cloudinary.CloudinaryUploader
+import com.turismap.app.data.cloudinary.normalizarUrlImagenHttps
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.auth
 import dev.gitlive.firebase.firestore.DocumentSnapshot
 import dev.gitlive.firebase.firestore.FieldValue
 import dev.gitlive.firebase.firestore.firestore
-import dev.gitlive.firebase.storage.storage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +82,6 @@ internal data class UsuarioBDFirestoreDto(
 object UsuarioRepository {
     private const val LIMITE_HISTORIAL_VISITAS = 200
     private val firestore by lazy { Firebase.firestore }
-    private val storage by lazy { Firebase.storage }
     private val scopeObservacion by lazy {
         CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
@@ -267,17 +267,18 @@ object UsuarioRepository {
         }
     }
 
-    internal fun esUrlFotoHttpsValida(url: String): Boolean {
-        val urlLimpia = url.trim()
-        if (urlLimpia.isBlank()) return false
-        if (urlLimpia.any(Char::isWhitespace)) return false
-        if (urlLimpia.startsWith("file://", ignoreCase = true)) return false
-        if (urlLimpia.startsWith("content://", ignoreCase = true)) return false
-        return urlLimpia.startsWith("https://", ignoreCase = true)
-    }
+    internal fun esUrlFotoHttpsValida(url: String): Boolean =
+        normalizarUrlImagenHttps(url) != null
 
+    /**
+     * Sube la imagen local a Cloudinary (Upload Preset Unsigned) y persiste `secure_url`
+     * en Firestore (`fotoPerfil` o `fotoPortada`).
+     *
+     * Nota: el borrado físico de imágenes anteriores o al eliminar cuenta en Cloudinary
+     * requiere autenticación firmada y se conectará cuando el backend Spring Boot esté desplegado.
+     */
     suspend fun subirYActualizarFoto(perfil: Boolean, uriLocal: String): String {
-        val uid = obtenerIdUsuarioActual()
+        obtenerIdUsuarioActual()
             ?: throw IllegalStateException(getString(Res.string.repo_error_sesion_actualizar_fotos))
 
         val uriLimpia = uriLocal.trim()
@@ -285,37 +286,28 @@ object UsuarioRepository {
             getString(Res.string.repo_error_ruta_imagen_invalida)
         }
 
-        val urlDescarga = try {
-            val archivo = getFirebaseFile(uriLimpia)
-                ?: throw IllegalArgumentException(getString(Res.string.repo_error_ruta_imagen_invalida))
-
-            val nombreArchivo = if (perfil) "perfil.jpg" else "portada.jpg"
-            val referencia = storage.reference.child("usuarios/$uid/$nombreArchivo")
-
-            try {
-                referencia.putFile(archivo)
-                referencia.getDownloadUrl()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                throw AutenticacionRepository.traducirErrorAuth(error, Res.string.repo_usuario_error_guardar_imagen)
-            }
+        val urlSegura = try {
+            CloudinaryUploader.subirImagen(uriLimpia)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: CloudinaryUploadException) {
+            throw error
+        } catch (error: Exception) {
+            throw AutenticacionRepository.traducirErrorAuth(error, Res.string.repo_usuario_error_guardar_imagen)
         } finally {
             eliminarArchivoTemporalSubida(uriLimpia)
         }
 
-        actualizarFoto(perfil = perfil, url = urlDescarga)
-        return urlDescarga
+        actualizarFoto(perfil = perfil, url = urlSegura)
+        return urlSegura
     }
 
     suspend fun actualizarFoto(perfil: Boolean, url: String) {
         val uid = obtenerIdUsuarioActual()
             ?: throw IllegalStateException(getString(Res.string.repo_error_sesion_actualizar_fotos))
 
-        val urlLimpia = url.trim()
-        require(esUrlFotoHttpsValida(urlLimpia)) {
-            getString(Res.string.repo_error_ruta_imagen_invalida)
-        }
+        val urlLimpia = normalizarUrlImagenHttps(url)
+            ?: throw IllegalArgumentException(getString(Res.string.repo_error_ruta_imagen_invalida))
 
         val campo = if (perfil) "fotoPerfil" else "fotoPortada"
         try {

@@ -2,7 +2,6 @@ package com.turismap.app.components
 
 import android.net.Uri
 import com.google.firebase.FirebaseApp
-import dev.gitlive.firebase.storage.File
 import java.io.File as JavaFile
 
 internal const val CARPETA_TEMPORAL_UPLOADS = "turismap_uploads"
@@ -21,15 +20,6 @@ private fun obtenerCarpetaTemporalUploads(): JavaFile? {
         null
     }
     return cacheDir?.let { JavaFile(it, CARPETA_TEMPORAL_UPLOADS) }
-}
-
-actual fun getFirebaseFile(uri: String): File? {
-    return try {
-        // En Android, GitLive Storage crea el File a partir de un Uri nativo
-        File(Uri.parse(uri))
-    } catch (_: Exception) {
-        null
-    }
 }
 
 actual fun eliminarArchivoTemporalSubida(uri: String) {
