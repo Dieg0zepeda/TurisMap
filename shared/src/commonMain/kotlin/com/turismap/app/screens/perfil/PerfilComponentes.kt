@@ -36,6 +36,8 @@ import turismap.shared.generated.resources.perfil_negocios_titulo
 import turismap.shared.generated.resources.perfil_negocios_ver_planes
 import turismap.shared.generated.resources.perfil_opcion_contrasena_subtitulo
 import turismap.shared.generated.resources.perfil_opcion_eliminar_subtitulo
+import turismap.shared.generated.resources.perfil_opcion_google_subtitulo
+import turismap.shared.generated.resources.perfil_opcion_google_titulo
 import turismap.shared.generated.resources.perfil_opcion_privacidad_subtitulo
 import turismap.shared.generated.resources.perfil_opcion_terminos_subtitulo
 import turismap.shared.generated.resources.perfil_privacidad_cambiar_contrasena
@@ -160,6 +162,7 @@ internal fun TarjetaTurisMapNegocios(
 
 @Composable
 internal fun SeccionConfiguracionPerfil(
+    usaProveedorContrasena: Boolean,
     enviandoRecuperacion: Boolean,
     cerrandoSesion: Boolean,
     eliminandoCuenta: Boolean,
@@ -190,22 +193,32 @@ internal fun SeccionConfiguracionPerfil(
             fondoTarjeta = paleta.fondoTarjeta,
             colorBorde = paleta.colorDivisor
         ) {
-            ItemMenuOpcion(
-                icono = Icons.Default.LockReset,
-                titulo = stringResource(
-                    if (enviandoRecuperacion) {
-                        Res.string.perfil_privacidad_enviando
-                    } else {
-                        Res.string.perfil_privacidad_cambiar_contrasena
-                    }
-                ),
-                subtitulo = stringResource(Res.string.perfil_opcion_contrasena_subtitulo),
-                colorTexto = paleta.colorTextoPrincipal,
-                colorIcono = paleta.colorTextoPrincipal,
-                habilitado = accionesHabilitadas,
-                cargando = enviandoRecuperacion,
-                onClick = onCambiarContrasenaClick
-            )
+            if (usaProveedorContrasena) {
+                ItemMenuOpcion(
+                    icono = Icons.Default.LockReset,
+                    titulo = stringResource(
+                        if (enviandoRecuperacion) {
+                            Res.string.perfil_privacidad_enviando
+                        } else {
+                            Res.string.perfil_privacidad_cambiar_contrasena
+                        }
+                    ),
+                    subtitulo = stringResource(Res.string.perfil_opcion_contrasena_subtitulo),
+                    colorTexto = paleta.colorTextoPrincipal,
+                    colorIcono = paleta.colorTextoPrincipal,
+                    habilitado = accionesHabilitadas,
+                    cargando = enviandoRecuperacion,
+                    onClick = onCambiarContrasenaClick
+                )
+            } else {
+                ItemMenuInformativo(
+                    icono = Icons.Default.Info,
+                    titulo = stringResource(Res.string.perfil_opcion_google_titulo),
+                    subtitulo = stringResource(Res.string.perfil_opcion_google_subtitulo),
+                    colorTexto = paleta.colorTextoPrincipal,
+                    colorIcono = paleta.colorTextoSecundario
+                )
+            }
             HorizontalDivider(color = paleta.colorDivisor)
             ItemMenuOpcion(
                 icono = Icons.Default.PrivacyTip,
@@ -333,6 +346,47 @@ private fun CardOpciones(
             modifier = Modifier.fillMaxWidth(),
             content = content
         )
+    }
+}
+
+@Composable
+private fun ItemMenuInformativo(
+    icono: ImageVector,
+    titulo: String,
+    subtitulo: String,
+    colorTexto: Color,
+    colorIcono: Color
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icono,
+            contentDescription = null,
+            tint = colorIcono,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = titulo,
+                fontSize = 15.sp,
+                color = colorTexto,
+                fontWeight = FontWeight.Medium
+            )
+            if (subtitulo.isNotEmpty()) {
+                Text(
+                    text = subtitulo,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 16.sp
+                )
+            }
+        }
     }
 }
 

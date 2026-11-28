@@ -182,6 +182,7 @@ fun PerfilScreen(
 
                     // Cuenta y seguridad + cierre de sesión
                     SeccionConfiguracionPerfil(
+                        usaProveedorContrasena = state.usaProveedorContrasena,
                         enviandoRecuperacion = state.enviandoRecuperacion,
                         cerrandoSesion = state.cerrandoSesion,
                         eliminandoCuenta = state.eliminandoCuenta,
