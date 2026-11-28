@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -29,6 +32,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,15 +85,15 @@ internal fun CabeceraBusquedaYPueblo(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(44.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(24.dp))
                 .background(paleta.superficieBuscador)
                 .border(
                     width = if (buscadorEnfocado) 1.2.dp else 1.dp,
                     color = if (buscadorEnfocado) paleta.bordeEnfocado else paleta.airbnbBorder,
-                    shape = RoundedCornerShape(22.dp)
+                    shape = RoundedCornerShape(24.dp)
                 )
-                .padding(horizontal = 12.dp),
+                .padding(start = 12.dp, end = if (searchQuery.isNotEmpty()) 0.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -127,33 +132,32 @@ internal fun CabeceraBusquedaYPueblo(
                 )
             }
             if (searchQuery.isNotEmpty()) {
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(Res.string.mapa_cd_limpiar_busqueda),
-                    tint = paleta.airbnbGray,
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clickable { onSearchQueryChange("") }
-                )
+                IconButton(onClick = { onSearchQueryChange("") }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(Res.string.mapa_cd_limpiar_busqueda),
+                        tint = paleta.airbnbGray,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
 
         // Chip selector compacto de pueblo
         Row(
             modifier = Modifier
-                .height(44.dp)
-                .widthIn(max = 146.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .heightIn(min = 48.dp)
+                .widthIn(min = 48.dp, max = 146.dp)
+                .clip(RoundedCornerShape(24.dp))
                 .background(
                     if (puebloActivo) paleta.puebloActivoFondo else paleta.superficieTarjeta
                 )
                 .border(
                     width = 1.dp,
                     color = if (puebloActivo) paleta.puebloActivoBorde else paleta.airbnbBorder,
-                    shape = RoundedCornerShape(22.dp)
+                    shape = RoundedCornerShape(24.dp)
                 )
-                .clickable(onClick = onAbrirSelectorPueblo)
+                .clickable(role = Role.Button, onClick = onAbrirSelectorPueblo)
                 .padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -276,30 +280,44 @@ internal fun FilaFiltrosCategoria(
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectableGroup()
     ) {
         items(categoriasFiltros, key = { it.id }) { cat ->
             val activa = cat.id.equals(categoriaSeleccionada, ignoreCase = true)
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(if (activa) paleta.filtroActivoFondo else paleta.superficieTarjeta)
-                    .border(
-                        width = 1.dp,
-                        color = if (activa) paleta.filtroActivoBorde else paleta.airbnbBorder,
-                        shape = RoundedCornerShape(18.dp)
-                    )
-                    .clickable { onCategoriaSeleccionada(cat.id) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .heightIn(min = 48.dp)
+                    .widthIn(min = 48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .selectable(
+                        selected = activa,
+                        role = Role.Tab,
+                        onClick = { onCategoriaSeleccionada(cat.id) }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = stringResource(cat.etiquetaRes),
-                    color = if (activa) paleta.filtroActivoContenido else paleta.airbnbBlack,
-                    fontSize = 13.sp,
-                    fontWeight = if (activa) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(if (activa) paleta.filtroActivoFondo else paleta.superficieTarjeta)
+                        .border(
+                            width = 1.dp,
+                            color = if (activa) paleta.filtroActivoBorde else paleta.airbnbBorder,
+                            shape = RoundedCornerShape(18.dp)
+                        )
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(cat.etiquetaRes),
+                        color = if (activa) paleta.filtroActivoContenido else paleta.airbnbBlack,
+                        fontSize = 13.sp,
+                        fontWeight = if (activa) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }

@@ -33,6 +33,7 @@ import com.turismap.app.theme.PinoContenedor
 import com.turismap.app.theme.PinoContenedorAlto
 import com.turismap.app.theme.PinoSuperficie
 import com.turismap.app.theme.TerracotaAcento
+import com.turismap.app.theme.TerracotaAcentoBoton
 import com.turismap.app.theme.TextoClaroBosque
 import com.turismap.app.theme.TextoSecundarioBosque
 import com.turismap.app.theme.VerdeBosqueMarca
@@ -45,14 +46,14 @@ private val LightColorScheme = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = Color(0xFFE3F2EA),
     onPrimaryContainer = VerdeBosqueMarca,
-    secondary = TerracotaAcento,
+    secondary = TerracotaAcentoBoton,
     onSecondary = Color.White,
     background = Color(0xFFF6F8F7),
     onBackground = Color(0xFF333333),
     surface = Color.White,
     onSurface = Color(0xFF333333),
     surfaceVariant = Color(0xFFF0F4F1),
-    onSurfaceVariant = Color.Gray,
+    onSurfaceVariant = Color(0xFF52606D),
     surfaceContainerLow = Color.White,
     surfaceContainer = Color(0xFFF6F8F7),
     surfaceContainerHigh = Color(0xFFEEF3F0),

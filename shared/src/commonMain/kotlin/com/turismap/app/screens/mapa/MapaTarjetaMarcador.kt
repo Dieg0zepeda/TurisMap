@@ -209,10 +209,7 @@ private fun TarjetaDestinoOComercioMapa(
                         color = paleta.airbnbOscuro
                     )
                 }
-                IconButton(
-                    onClick = onCerrar,
-                    modifier = Modifier.size(36.dp)
-                ) {
+                IconButton(onClick = onCerrar) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = stringResource(Res.string.mapa_cd_cerrar_detalles),

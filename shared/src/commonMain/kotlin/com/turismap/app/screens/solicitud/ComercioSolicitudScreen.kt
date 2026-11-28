@@ -263,8 +263,13 @@ fun ComercioSolicitudScreen(
                         )
                         if (state.esSocio) {
                             HorizontalDivider(color = GrisBorde.copy(alpha = 0.65f))
+                            val horarioMostrar = if (state.bloquesHorario.isNotEmpty()) {
+                                formatearBloquesHorarioLocalizado(state.bloquesHorario)
+                            } else {
+                                state.horario
+                            }
                             CampoSelectorHorarioSolicitud(
-                                horario = state.horario,
+                                horario = horarioMostrar,
                                 habilitado = !state.enviando,
                                 onAbrir = { state.selectorHorarioAbierto = true }
                             )

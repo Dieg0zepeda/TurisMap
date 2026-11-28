@@ -129,9 +129,9 @@ internal fun TarjetaTurisMapNegocios(
                 onClick = onVerPlanesClick,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 42.dp),
+                    .heightIn(min = 48.dp),
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = paleta.terracota),
+                colors = ButtonDefaults.buttonColors(containerColor = paleta.terracotaBoton),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Text(

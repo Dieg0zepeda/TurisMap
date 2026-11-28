@@ -20,7 +20,15 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import turismap.shared.generated.resources.Res
+import turismap.shared.generated.resources.comercio_dia_abrev_domingo
+import turismap.shared.generated.resources.comercio_dia_abrev_jueves
+import turismap.shared.generated.resources.comercio_dia_abrev_lunes
+import turismap.shared.generated.resources.comercio_dia_abrev_martes
+import turismap.shared.generated.resources.comercio_dia_abrev_miercoles
+import turismap.shared.generated.resources.comercio_dia_abrev_sabado
+import turismap.shared.generated.resources.comercio_dia_abrev_viernes
 import turismap.shared.generated.resources.comercio_dia_domingo
 import turismap.shared.generated.resources.comercio_dia_inicial_domingo
 import turismap.shared.generated.resources.comercio_dia_inicial_jueves
@@ -46,6 +54,9 @@ import turismap.shared.generated.resources.comercio_error_seleccionar_ubicacion_
 import turismap.shared.generated.resources.comercio_error_sin_categorias
 import turismap.shared.generated.resources.comercio_error_sin_ubicaciones
 import turismap.shared.generated.resources.comercio_error_sitio_web_https
+import turismap.shared.generated.resources.comercio_horario_atajo_todos
+import turismap.shared.generated.resources.comercio_horario_conector_a
+import turismap.shared.generated.resources.comercio_horario_conector_y
 
 internal enum class DiaSemanaSolicitud(
     val abreviaturaPersistencia: String
@@ -79,6 +90,17 @@ internal enum class DiaSemanaSolicitud(
             SABADO -> Res.string.comercio_dia_inicial_sabado
             DOMINGO -> Res.string.comercio_dia_inicial_domingo
         }
+
+    val abreviaturaRes: StringResource
+        get() = when (this) {
+            LUNES -> Res.string.comercio_dia_abrev_lunes
+            MARTES -> Res.string.comercio_dia_abrev_martes
+            MIERCOLES -> Res.string.comercio_dia_abrev_miercoles
+            JUEVES -> Res.string.comercio_dia_abrev_jueves
+            VIERNES -> Res.string.comercio_dia_abrev_viernes
+            SABADO -> Res.string.comercio_dia_abrev_sabado
+            DOMINGO -> Res.string.comercio_dia_abrev_domingo
+        }
 }
 
 internal data class BloqueHorario(
@@ -108,11 +130,17 @@ internal fun formatearHora12h(hora24: Int, minuto: Int): String {
     return "$hora12:$minutoTexto $sufijo"
 }
 
-internal fun formatearDiasBloque(dias: Set<DiaSemanaSolicitud>): String {
+internal fun formatearDiasBloque(
+    dias: Set<DiaSemanaSolicitud>,
+    etiquetaTodosLosDias: String = "Todos los días",
+    conectorRango: String = "a",
+    conectorY: String = "y",
+    abreviaturaDia: (DiaSemanaSolicitud) -> String = { it.abreviaturaPersistencia }
+): String {
     if (dias.isEmpty()) return ""
     val diasOrdenados = DiaSemanaSolicitud.entries.filter { it in dias }
     if (diasOrdenados.size == DiaSemanaSolicitud.entries.size) {
-        return "Todos los días"
+        return etiquetaTodosLosDias
     }
 
     val grupos = mutableListOf<MutableList<DiaSemanaSolicitud>>()
@@ -128,24 +156,54 @@ internal fun formatearDiasBloque(dias: Set<DiaSemanaSolicitud>): String {
     return grupos.mapIndexed { indice, grupo ->
         val esUltimo = indice == grupos.lastIndex
         when {
-            grupo.size >= 3 -> "${grupo.first().abreviaturaPersistencia} a ${grupo.last().abreviaturaPersistencia}"
-            grupo.size == 2 && esUltimo -> "${grupo.first().abreviaturaPersistencia} y ${grupo.last().abreviaturaPersistencia}"
-            grupo.size == 2 -> "${grupo.first().abreviaturaPersistencia}, ${grupo.last().abreviaturaPersistencia}"
-            else -> grupo.first().abreviaturaPersistencia
+            grupo.size >= 3 -> "${abreviaturaDia(grupo.first())} $conectorRango ${abreviaturaDia(grupo.last())}"
+            grupo.size == 2 && esUltimo -> "${abreviaturaDia(grupo.first())} $conectorY ${abreviaturaDia(grupo.last())}"
+            grupo.size == 2 -> "${abreviaturaDia(grupo.first())}, ${abreviaturaDia(grupo.last())}"
+            else -> abreviaturaDia(grupo.first())
         }
     }.joinToString(", ")
 }
 
-internal fun formatearBloquesHorario(bloques: List<BloqueHorario>): String =
+internal fun formatearBloquesHorario(
+    bloques: List<BloqueHorario>,
+    etiquetaTodosLosDias: String = "Todos los días",
+    conectorRango: String = "a",
+    conectorY: String = "y",
+    abreviaturaDia: (DiaSemanaSolicitud) -> String = { it.abreviaturaPersistencia }
+): String =
     bloques
         .filter { it.esValido }
         .sortedBy { bloque -> bloque.dias.minOf(DiaSemanaSolicitud::ordinal) }
         .joinToString(" · ") { bloque ->
-            val diasTexto = formatearDiasBloque(bloque.dias)
+            val diasTexto = formatearDiasBloque(
+                dias = bloque.dias,
+                etiquetaTodosLosDias = etiquetaTodosLosDias,
+                conectorRango = conectorRango,
+                conectorY = conectorY,
+                abreviaturaDia = abreviaturaDia
+            )
             val abreTexto = formatearHora12h(bloque.horaAbre, bloque.minutoAbre)
             val cierraTexto = formatearHora12h(bloque.horaCierra, bloque.minutoCierra)
             "$diasTexto: $abreTexto - $cierraTexto"
         }
+
+@Composable
+internal fun formatearBloquesHorarioLocalizado(bloques: List<BloqueHorario>): String {
+    if (bloques.isEmpty()) return ""
+    val etiquetaTodos = stringResource(Res.string.comercio_horario_atajo_todos)
+    val conectorRango = stringResource(Res.string.comercio_horario_conector_a)
+    val conectorY = stringResource(Res.string.comercio_horario_conector_y)
+    val abreviaturas = DiaSemanaSolicitud.entries.associateWith { dia ->
+        stringResource(dia.abreviaturaRes)
+    }
+    return formatearBloquesHorario(
+        bloques = bloques,
+        etiquetaTodosLosDias = etiquetaTodos,
+        conectorRango = conectorRango,
+        conectorY = conectorY,
+        abreviaturaDia = { dia -> abreviaturas[dia] ?: dia.abreviaturaPersistencia }
+    )
+}
 
 internal class ComercioSolicitudState(
     nombreCompletoInicial: String,

@@ -196,7 +196,7 @@ internal fun TarjetaAtractivoPublicoMapa(
                         containerColor = paleta.turismapPrimario,
                         contentColor = paleta.sobrePrimario
                     ),
-                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Navigation,
@@ -317,16 +317,21 @@ private fun GaleriaAtractivoPublico(
             onClick = onCerrar,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(10.dp)
-                .size(34.dp)
-                .background(Color.Black.copy(alpha = 0.50f), CircleShape)
+                .padding(3.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = stringResource(Res.string.mapa_cd_cerrar_detalles),
-                tint = Color.White,
-                modifier = Modifier.size(18.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .background(Color.Black.copy(alpha = 0.50f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(Res.string.mapa_cd_cerrar_detalles),
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }

@@ -102,7 +102,7 @@ internal fun CabeceraMapa(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp),
+                    .padding(start = 16.dp, end = if (textoBusqueda.isNotBlank()) 4.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -156,14 +156,12 @@ internal fun CabeceraMapa(
                     )
                 }
                 if (textoBusqueda.isNotBlank()) {
-                    Spacer(modifier = Modifier.width(6.dp))
                     IconButton(
                         onClick = {
                             focusManager.clearFocus()
                             keyboardController?.hide()
                             onLimpiarBusqueda()
-                        },
-                        modifier = Modifier.size(30.dp)
+                        }
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,

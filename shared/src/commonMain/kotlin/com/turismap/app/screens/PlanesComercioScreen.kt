@@ -25,6 +25,7 @@ import com.turismap.app.data.repository.PlanComercio
 import com.turismap.app.theme.FondoBlancoAdaptable
 import com.turismap.app.theme.GrisBorde
 import com.turismap.app.theme.GrisTextoSecundario
+import com.turismap.app.theme.TerracotaAcentoBoton
 import com.turismap.app.theme.TextoPrincipalOscuro
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.getString
@@ -45,7 +46,7 @@ import turismap.shared.generated.resources.planes_titulo_barra
 
 private val VerdeBosqueClaro = Color(0xFF1B4934)
 private val VerdeSalviaOscuro = Color(0xFF6FCF97)
-private val TerracotaCta = Color(0xFFD96B52)
+private val TerracotaCta = TerracotaAcentoBoton
 private val AmbarPremiumOscuro = Color(0xFFE9C46A)
 private val AmbarPremiumClaro = Color(0xFF9A6700)
 private val SuperficieSocioOscuro = Color(0xFF18241F)

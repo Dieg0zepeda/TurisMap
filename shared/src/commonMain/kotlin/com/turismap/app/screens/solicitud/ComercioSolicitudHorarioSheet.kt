@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -18,7 +19,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -281,7 +284,7 @@ private fun TarjetaBloqueHorario(
                     color = TextoPrincipalOscuro
                 )
                 if (puedeEliminar) {
-                    IconButton(onClick = onEliminar, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onEliminar) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
                             contentDescription = stringResource(Res.string.comercio_horario_cd_eliminar_bloque),
@@ -334,14 +337,27 @@ private fun TarjetaBloqueHorario(
                         else -> TextoPrincipalOscuro
                     }
 
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(CircleShape)
+                            .selectable(
+                                selected = seleccionado,
+                                enabled = !ocupadoPorOtro,
+                                role = Role.Checkbox,
+                                onClick = {
+                                    onActualizarDias(if (seleccionado) bloque.dias - dia else bloque.dias + dia)
+                                }
+                            )
+                            .semantics { contentDescription = nombreDia },
+                        contentAlignment = Alignment.Center
+                    ) {
                         Surface(
-                            onClick = { onActualizarDias(if (seleccionado) bloque.dias - dia else bloque.dias + dia) },
-                            enabled = !ocupadoPorOtro,
                             shape = CircleShape,
                             color = fondoChip,
                             border = if (!seleccionado && !ocupadoPorOtro) BorderStroke(1.dp, GrisBorde) else null,
-                            modifier = Modifier.size(36.dp).semantics { contentDescription = nombreDia }
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(

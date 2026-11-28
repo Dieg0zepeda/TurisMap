@@ -5,7 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,14 +33,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +54,7 @@ import com.turismap.app.components.RemoteImage
 import com.turismap.app.components.VarianteBotonNotificaciones
 import org.jetbrains.compose.resources.stringResource
 import turismap.shared.generated.resources.Res
+import turismap.shared.generated.resources.perfil_cd_cambiar_foto_perfil
 import turismap.shared.generated.resources.perfil_cd_cambiar_portada
 import turismap.shared.generated.resources.perfil_cd_foto_perfil
 import turismap.shared.generated.resources.perfil_cd_foto_portada
@@ -142,11 +144,9 @@ internal fun ContenidoCabeceraPerfilParalaje(
                 // sincronizado exactamente a -offset * 0.45f junto al fondo en paralaje.
                 translationY = scrollOffsetProvider() * (1f - FACTOR_PARALAJE_CABECERA)
             }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onCambiarPortadaClick
-            )
+            .pointerInput(onCambiarPortadaClick) {
+                detectTapGestures { onCambiarPortadaClick() }
+            }
             .statusBarsPadding()
             .height(ALTURA_ESPACIADOR_PERFIL)
     ) {
@@ -154,7 +154,7 @@ internal fun ContenidoCabeceraPerfilParalaje(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
                 .graphicsLayer {
                     alpha = calcularAlphaCabecera(collapseProgressProvider())
                 }
@@ -168,17 +168,21 @@ internal fun ContenidoCabeceraPerfilParalaje(
 
             IconButton(
                 onClick = onCambiarPortadaClick,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .background(Color.Black.copy(alpha = 0.4f), CircleShape)
-                    .size(36.dp)
+                modifier = Modifier.align(Alignment.TopEnd)
             ) {
-                Icon(
-                    imageVector = Icons.Default.PhotoCamera,
-                    contentDescription = stringResource(Res.string.perfil_cd_cambiar_portada),
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(Color.Black.copy(alpha = 0.4f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PhotoCamera,
+                        contentDescription = stringResource(Res.string.perfil_cd_cambiar_portada),
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 
@@ -210,20 +214,27 @@ internal fun ContenidoCabeceraPerfilParalaje(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .offset(x = (-2).dp, y = (-2).dp)
-                        .size(34.dp)
+                        .offset(x = 5.dp, y = 5.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(paleta.terracota, CircleShape)
-                        .border(2.dp, Color.White, CircleShape)
-                        .clickable(onClick = onEditarPerfilClick),
+                        .clickable(role = Role.Button, onClick = onEditarPerfilClick),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = stringResource(Res.string.perfil_editar_titulo),
-                        tint = Color.White,
-                        modifier = Modifier.size(17.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(paleta.terracotaBoton, CircleShape)
+                            .border(2.dp, Color.White, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = stringResource(Res.string.perfil_editar_titulo),
+                            tint = Color.White,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
             }
 
@@ -290,11 +301,7 @@ internal fun BarraSuperiorCompactaPerfil(
             modifier = modifier
                 .fillMaxWidth()
                 .graphicsLayer { alpha = barraAlpha }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {}
-                ),
+                .pointerInput(Unit) { detectTapGestures {} },
             color = paleta.fondoTarjeta.copy(alpha = 0.96f),
             shadowElevation = 2.dp
         ) {
@@ -359,6 +366,7 @@ private fun AvatarUsuarioPerfil(
     onClick: (() -> Unit)? = null
 ) {
     val cdFotoPerfil = stringResource(Res.string.perfil_cd_foto_perfil)
+    val cdCambiarFotoPerfil = stringResource(Res.string.perfil_cd_cambiar_foto_perfil)
     Box(
         modifier = modifier
             .size(tamano)
@@ -367,7 +375,11 @@ private fun AvatarUsuarioPerfil(
             .border(grosorBorde, colorBorde, CircleShape)
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(onClick = onClick)
+                    Modifier.clickable(
+                        role = Role.Button,
+                        onClickLabel = cdCambiarFotoPerfil,
+                        onClick = onClick
+                    )
                 } else {
                     Modifier
                 }
