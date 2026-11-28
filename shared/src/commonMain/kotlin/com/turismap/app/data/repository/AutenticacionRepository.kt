@@ -2,6 +2,7 @@ package com.turismap.app.data.repository
 
 import com.turismap.app.MapaCamaraCache
 import com.turismap.app.components.limpiarArchivosTemporalesSubida
+import com.turismap.app.screens.mapa.MapaFiltrosCache
 import com.turismap.app.screens.perfil.PerfilCacheSesion
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.EmailAuthProvider
@@ -237,6 +238,7 @@ object AutenticacionRepository {
         UsuarioRepository.limpiarCacheUsuario()
         PerfilCacheSesion.limpiar()
         MapaCamaraCache.limpiar()
+        MapaFiltrosCache.limpiar()
         ComercioCacheSesion.limpiar()
         limpiarArchivosTemporalesSubida()
     }
