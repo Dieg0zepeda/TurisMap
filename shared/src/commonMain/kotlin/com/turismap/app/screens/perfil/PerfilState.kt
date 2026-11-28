@@ -21,9 +21,11 @@ import com.turismap.app.data.repository.UsuarioRepository
 import com.turismap.app.theme.GrisBorde
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import turismap.shared.generated.resources.Res
@@ -237,9 +239,10 @@ internal class PerfilState(
             cerrandoSesion = true
             coroutineScope.launch {
                 try {
-                    PerfilCacheSesion.limpiar()
-                    AutenticacionRepository.cerrarSesion()
-                    onCerrarSesionClick()
+                    withContext(NonCancellable) {
+                        AutenticacionRepository.cerrarSesion()
+                        onCerrarSesionClick()
+                    }
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {

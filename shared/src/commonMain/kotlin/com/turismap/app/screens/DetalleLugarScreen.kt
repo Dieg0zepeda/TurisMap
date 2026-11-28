@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -312,7 +312,13 @@ fun DetalleLugarScreen(
                 contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.offset(y = (-20).dp)
             ) {
-                items(listaAtractivos) { atractivo ->
+                itemsIndexed(
+                    items = listaAtractivos,
+                    key = { index, atractivo ->
+                        val base = atractivo.id.trim().ifEmpty { atractivo.titulo.trim() }
+                        if (base.isNotEmpty()) "${base}_$index" else "atractivo_$index"
+                    }
+                ) { _, atractivo ->
                     AtractivoCardBase(
                         atractivo = atractivo,
                         onVerEnMapa = { onVerAtractivoEnMapa(atractivo) }

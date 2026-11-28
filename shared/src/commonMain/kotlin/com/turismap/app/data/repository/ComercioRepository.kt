@@ -315,6 +315,7 @@ sealed class EstadoPublicados {
 }
 
 object ComercioRepository {
+    private const val LIMITE_RESENAS = 100
     private val firestore by lazy { Firebase.firestore }
     private val scopeObservacion by lazy {
         CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -563,6 +564,56 @@ object ComercioRepository {
         }
     }
 
+    private fun normalizarClaveTexto(texto: String): String {
+        val limpio = texto.trim().lowercase()
+        if (limpio.isEmpty()) return ""
+        val builder = StringBuilder(limpio.length)
+        var espacioPendiente = false
+        for (caracter in limpio) {
+            if (caracter.isWhitespace()) {
+                if (builder.isNotEmpty()) {
+                    espacioPendiente = true
+                }
+                continue
+            }
+            if (espacioPendiente) {
+                builder.append(' ')
+                espacioPendiente = false
+            }
+            val normalizado = when (caracter) {
+                'á', 'à', 'ä', 'â' -> 'a'
+                'é', 'è', 'ë', 'ê' -> 'e'
+                'í', 'ì', 'ï', 'î' -> 'i'
+                'ó', 'ò', 'ö', 'ô' -> 'o'
+                'ú', 'ù', 'ü', 'û' -> 'u'
+                'ñ' -> 'n'
+                else -> caracter
+            }
+            builder.append(normalizado)
+        }
+        return builder.toString()
+    }
+
+    internal fun filtrarPorLugar(
+        comercios: List<Comercio>,
+        lugarId: String,
+        nombreLugar: String = ""
+    ): List<Comercio> {
+        val idNorm = normalizarClaveTexto(lugarId)
+        val nombreNorm = normalizarClaveTexto(nombreLugar)
+        if (idNorm.isEmpty() && nombreNorm.isEmpty()) return emptyList()
+
+        return comercios.filter { comercio ->
+            val refsComercio = listOf(comercio.lugarId, comercio.municipio)
+                .map(::normalizarClaveTexto)
+                .filter(String::isNotEmpty)
+            refsComercio.any { ref ->
+                (idNorm.isNotEmpty() && (ref == idNorm || ref.contains(idNorm) || idNorm.contains(ref))) ||
+                    (nombreNorm.isNotEmpty() && (ref == nombreNorm || ref.contains(nombreNorm) || nombreNorm.contains(ref)))
+            }
+        }
+    }
+
     suspend fun obtenerPublicadosPorLugar(
         lugarId: String,
         nombreLugar: String = ""
@@ -571,7 +622,13 @@ object ComercioRepository {
         val nombreLimpio = nombreLugar.trim()
         if (idLimpio.isEmpty() && nombreLimpio.isEmpty()) return emptyList()
 
-        ComercioCacheSesion.obtenerPublicados()?.let { return it }
+        ComercioCacheSesion.obtenerPublicados()?.let { publicadosEnCache ->
+            return filtrarPorLugar(
+                comercios = publicadosEnCache,
+                lugarId = idLimpio,
+                nombreLugar = nombreLimpio
+            )
+        }
 
         return try {
             val acumulados = linkedMapOf<String, Comercio>()
@@ -598,7 +655,11 @@ object ComercioRepository {
             throw error
         } catch (error: Exception) {
             if (esErrorIndiceFaltante(error)) {
-                obtenerPublicados()
+                filtrarPorLugar(
+                    comercios = obtenerPublicados(),
+                    lugarId = idLimpio,
+                    nombreLugar = nombreLimpio
+                )
             } else {
                 throw error
             }
@@ -623,7 +684,7 @@ object ComercioRepository {
     suspend fun obtenerPorId(id: String): Comercio? {
         val documento = firestore.collection("comercios").document(id.trim()).get()
         val comercio = if (documento.exists) documento.aComercioSeguro() else null
-        if (comercio != null) {
+        if (comercio != null && comercio.estado == "publicado") {
             ComercioCacheSesion.guardarComercio(comercio)
         }
         return comercio
@@ -705,10 +766,11 @@ object ComercioRepository {
         )
     }
 
-    suspend fun obtenerResenas(comercioId: String): List<Resena> =
+    suspend fun obtenerResenas(comercioId: String, limite: Int = LIMITE_RESENAS): List<Resena> =
         firestore.collection("resenas")
             .where { "tipoDestino" equalTo "comercio" }
             .where { "destinoId" equalTo comercioId }
+            .limit(limite.coerceAtLeast(1))
             .get()
             .documents
             .mapNotNull { documento ->

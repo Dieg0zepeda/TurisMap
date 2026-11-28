@@ -44,7 +44,7 @@ internal object ComercioCacheSesion {
 
     fun guardarComercio(comercio: Comercio) {
         val clave = comercio.id.trim()
-        if (clave.isEmpty()) return
+        if (clave.isEmpty() || comercio.estado != "publicado") return
         publicadosPorIdFlow.value = publicadosPorIdFlow.value + (clave to comercio)
     }
 
