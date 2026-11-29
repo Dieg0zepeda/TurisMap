@@ -1,13 +1,14 @@
 package com.turismap.app
 
 import android.Manifest
+import android.app.Activity
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -17,17 +18,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,8 +41,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMapOptions
@@ -61,10 +56,7 @@ import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.clustering.Clustering
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.turismap.app.screens.mapa.MarcadorMapa
-import com.turismap.app.theme.GrisBorde
 import com.turismap.app.theme.GrisFondo
-import com.turismap.app.theme.SuperficieContenedorAdaptable
-import com.turismap.app.theme.TextoPrincipalOscuro
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -73,9 +65,13 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import turismap.shared.generated.resources.Res
 import turismap.shared.generated.resources.mapa_cd_mi_ubicacion
+import turismap.shared.generated.resources.mapa_marcador_tu_ubicacion
 
 @Volatile
 private var permisoUbicacionSolicitadoEnSesion: Boolean = false
+
+@Volatile
+private var verificacionGpsAutomaticaEnSesion: Boolean = false
 
 @Composable
 @OptIn(MapsComposeExperimentalApi::class)
@@ -117,6 +113,11 @@ actual fun MapaTuristico(
     val fondoMapa = if (esOscuro) Color(0xFF14181B) else GrisFondo
     var userLocation by remember { mutableStateOf<LatLng?>(null) }
     var hasPermission by remember(context) { mutableStateOf(tienePermisoUbicacion(context)) }
+    var senalReinicioUbicacion by remember { mutableIntStateOf(0) }
+    var dialogoGpsEnCurso by remember { mutableStateOf(false) }
+    var centrarTrasPermisoManual by remember { mutableStateOf(false) }
+    var centrarTrasResolucionGpsManual by remember { mutableStateOf(false) }
+    var esperandoUbicacionParaCentrarManual by remember { mutableStateOf(false) }
     var mapaCargado by remember(mapLifecycle) { mutableStateOf(false) }
     var esperaCargaAgotada by remember(mapLifecycle) { mutableStateOf(false) }
 
@@ -137,52 +138,6 @@ actual fun MapaTuristico(
                 null
             }
         )
-    }
-
-    val launcherPermisoUbicacion = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { resultados ->
-        hasPermission = resultados[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            resultados[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
-            tienePermisoUbicacion(context)
-    }
-
-    DisposableEffect(mapLifecycle, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                hasPermission = tienePermisoUbicacion(context)
-            }
-        }
-        mapLifecycle.addObserver(observer)
-        onDispose {
-            mapLifecycle.removeObserver(observer)
-        }
-    }
-
-    LaunchedEffect(hasPermission) {
-        if (!hasPermission && !permisoUbicacionSolicitadoEnSesion) {
-            permisoUbicacionSolicitadoEnSesion = true
-            launcherPermisoUbicacion.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            )
-        }
-    }
-
-    DisposableEffect(context, hasPermission) {
-        if (!hasPermission) {
-            userLocation = null
-            onDispose { }
-        } else {
-            val detenerUbicacion = iniciarActualizacionUbicacion(context) { location ->
-                userLocation = location
-            }
-            onDispose {
-                detenerUbicacion()
-            }
-        }
     }
 
     // Restaura la última cámara de sesión o posiciona directamente en coordenadas de destino sin saltos
@@ -209,6 +164,121 @@ actual fun MapaTuristico(
 
     val cameraPositionState = rememberCameraPositionState {
         position = posicionCamaraInicial
+    }
+
+    val launcherResolucionGps = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { resultado ->
+        dialogoGpsEnCurso = false
+        val debeCentrar = centrarTrasResolucionGpsManual
+        centrarTrasResolucionGpsManual = false
+        if (resultado.resultCode == Activity.RESULT_OK) {
+            senalReinicioUbicacion++
+            if (debeCentrar) {
+                esperandoUbicacionParaCentrarManual = true
+            }
+        } else {
+            esperandoUbicacionParaCentrarManual = false
+        }
+    }
+
+    fun solicitarVerificacionGps(esAccionManual: Boolean) {
+        verificarAjustesUbicacionGps(
+            context = context,
+            onGpsActivo = {
+                if (esAccionManual) {
+                    val ubicacion = userLocation
+                    if (ubicacion != null && mapaCargado) {
+                        esperandoUbicacionParaCentrarManual = false
+                        coroutineScope.launch {
+                            animarCamaraAViajero(cameraPositionState, ubicacion)
+                        }
+                    } else {
+                        esperandoUbicacionParaCentrarManual = true
+                        senalReinicioUbicacion++
+                    }
+                } else {
+                    senalReinicioUbicacion++
+                }
+            },
+            onRequiereResolucion = { resolvable ->
+                if (!dialogoGpsEnCurso) {
+                    dialogoGpsEnCurso = true
+                    centrarTrasResolucionGpsManual = esAccionManual
+                    try {
+                        launcherResolucionGps.launch(
+                            IntentSenderRequest.Builder(resolvable.resolution).build()
+                        )
+                    } catch (_: Exception) {
+                        dialogoGpsEnCurso = false
+                        centrarTrasResolucionGpsManual = false
+                    }
+                } else if (esAccionManual) {
+                    centrarTrasResolucionGpsManual = true
+                }
+            },
+            onNoResolvable = {
+                if (esAccionManual) {
+                    val ubicacion = userLocation
+                    if (ubicacion != null && mapaCargado) {
+                        coroutineScope.launch {
+                            animarCamaraAViajero(cameraPositionState, ubicacion)
+                        }
+                    }
+                }
+            }
+        )
+    }
+
+    val launcherPermisoUbicacion = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { resultados ->
+        val concedido = resultados[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            resultados[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            tienePermisoUbicacion(context)
+        hasPermission = concedido
+        val eraManual = centrarTrasPermisoManual
+        centrarTrasPermisoManual = false
+        if (concedido && eraManual) {
+            verificacionGpsAutomaticaEnSesion = true
+            solicitarVerificacionGps(esAccionManual = true)
+        } else if (!concedido) {
+            esperandoUbicacionParaCentrarManual = false
+        }
+    }
+
+    // Verificación automática única por sesión: pide permiso si falta y valida GPS una sola vez sin bucles
+    LaunchedEffect(hasPermission) {
+        if (!hasPermission && !permisoUbicacionSolicitadoEnSesion) {
+            permisoUbicacionSolicitadoEnSesion = true
+            try {
+                launcherPermisoUbicacion.launch(PERMISOS_UBICACION_MAPA)
+            } catch (_: Exception) {
+                // Manejo seguro si la Activity está en transición
+            }
+        } else if (hasPermission && !verificacionGpsAutomaticaEnSesion) {
+            verificacionGpsAutomaticaEnSesion = true
+            solicitarVerificacionGps(esAccionManual = false)
+        }
+    }
+
+    // Rastreo en tiempo real ligado a ON_RESUME / ON_PAUSE / onDispose (solo mueve el marcador, nunca la cámara)
+    EfectoRastreoUbicacionViajero(
+        context = context,
+        lifecycle = mapLifecycle,
+        tienePermiso = hasPermission,
+        senalReinicio = senalReinicioUbicacion,
+        onPermisoActualizado = { concedido -> hasPermission = concedido },
+        onUbicacionActualizada = { nuevaUbicacion -> userLocation = nuevaUbicacion }
+    )
+
+    // Centrado diferido únicamente cuando el usuario pulsó manualmente el botón "Mi ubicación"
+    LaunchedEffect(esperandoUbicacionParaCentrarManual, userLocation, mapaCargado) {
+        val destino = userLocation
+        if (esperandoUbicacionParaCentrarManual && mapaCargado && destino != null) {
+            esperandoUbicacionParaCentrarManual = false
+            animarCamaraAViajero(cameraPositionState, destino)
+        }
     }
 
     // Guarda automáticamente la cámara cuando el usuario termina de mover el mapa
@@ -263,9 +333,9 @@ actual fun MapaTuristico(
         MapStyleOptions(if (esOscuro) ESTILO_MAPA_OSCURO else ESTILO_MAPA_CLARO)
     }
 
-    val mapProperties = remember(hasPermission, mapStyleOptions) {
+    val mapProperties = remember(mapStyleOptions) {
         MapProperties(
-            isMyLocationEnabled = hasPermission,
+            isMyLocationEnabled = false,
             mapStyleOptions = mapStyleOptions,
             isBuildingEnabled = false,
             isIndoorEnabled = false,
@@ -286,6 +356,19 @@ actual fun MapaTuristico(
     }
 
     val clusterItems = remember(marcadores) { marcadores.map(::MarcadorClusterItem) }
+    val densityDpi = context.resources.configuration.densityDpi
+    val iconoViajero = remember(mapaCargado, densityDpi) {
+        if (mapaCargado) {
+            CacheIconoViajeroMochila.obtenerOCrear(
+                context = context,
+                densityDpi = densityDpi,
+                density = density.density
+            )
+        } else {
+            null
+        }
+    }
+    val tituloMarcadorViajero = stringResource(Res.string.mapa_marcador_tu_ubicacion)
 
     Box(
         modifier = modifier
@@ -311,6 +394,7 @@ actual fun MapaTuristico(
                 Clustering(
                     items = clusterItems,
                     onClusterClick = { cluster ->
+                        esperandoUbicacionParaCentrarManual = false
                         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                         coroutineScope.launch {
                             val zoomActual = cameraPositionState.position.zoom
@@ -356,6 +440,7 @@ actual fun MapaTuristico(
                         true
                     },
                     onClusterItemClick = { item ->
+                        esperandoUbicacionParaCentrarManual = false
                         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                         onMarcadorClickActual(item.marcador)
                         coroutineScope.launch {
@@ -393,6 +478,15 @@ actual fun MapaTuristico(
                         ContenidoMarcadorMapa(item = item)
                     }
                 )
+
+                val ubicacionViajero = userLocation
+                if (hasPermission && ubicacionViajero != null && iconoViajero != null) {
+                    MarcadorViajeroTiempoReal(
+                        posicion = ubicacionViajero,
+                        icono = iconoViajero,
+                        titulo = tituloMarcadorViajero
+                    )
+                }
             }
         }
 
@@ -409,44 +503,30 @@ actual fun MapaTuristico(
             )
         }
 
-        // Centrado manual en la ubicación del usuario (debajo del botón de capas, sin invadir la vista inicial)
-        val ubicacionActual = userLocation
-        if (hasPermission && ubicacionActual != null) {
-            Surface(
-                onClick = {
-                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    coroutineScope.launch {
-                        cameraPositionState.animate(
-                            CameraUpdateFactory.newCameraPosition(
-                                CameraPosition.Builder()
-                                    .target(ubicacionActual)
-                                    .zoom(15.5f)
-                                    .tilt(0f)
-                                    .bearing(0f)
-                                    .build()
-                            ),
-                            durationMs = 600
-                        )
+        // Botón propio "Mi ubicación" siempre accesible bajo el botón de capas
+        BotonMiUbicacionMapa(
+            ubicacionActiva = hasPermission && userLocation != null,
+            contentDescription = stringResource(Res.string.mapa_cd_mi_ubicacion),
+            onClick = {
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                val permisoVigente = tienePermisoUbicacion(context)
+                hasPermission = permisoVigente
+                if (!permisoVigente) {
+                    permisoUbicacionSolicitadoEnSesion = true
+                    centrarTrasPermisoManual = true
+                    try {
+                        launcherPermisoUbicacion.launch(PERMISOS_UBICACION_MAPA)
+                    } catch (_: Exception) {
+                        centrarTrasPermisoManual = false
                     }
-                },
-                shape = RoundedCornerShape(16.dp),
-                color = SuperficieContenedorAdaptable,
-                shadowElevation = 5.dp,
-                border = BorderStroke(1.dp, GrisBorde),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 132.dp, end = 16.dp)
-                    .size(48.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.MyLocation,
-                        contentDescription = stringResource(Res.string.mapa_cd_mi_ubicacion),
-                        tint = TextoPrincipalOscuro,
-                        modifier = Modifier.size(22.dp)
-                    )
+                } else {
+                    verificacionGpsAutomaticaEnSesion = true
+                    solicitarVerificacionGps(esAccionManual = true)
                 }
-            }
-        }
+            },
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 132.dp, end = 16.dp)
+        )
     }
 }

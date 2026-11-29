@@ -1,10 +1,5 @@
 package com.turismap.app
 
-import android.Manifest
-import android.annotation.SuppressLint
-import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -38,12 +33,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import com.google.android.gms.location.LocationCallback
-import com.google.android.gms.location.LocationRequest
-import com.google.android.gms.location.LocationResult
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
@@ -248,67 +237,3 @@ internal fun CameraPosition.aEstadoCamaraMapa(): EstadoCamaraMapa = EstadoCamara
     tilt = tilt,
     bearing = bearing
 )
-
-internal fun tienePermisoUbicacion(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.ACCESS_FINE_LOCATION
-    ) == PackageManager.PERMISSION_GRANTED ||
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-
-@SuppressLint("MissingPermission")
-internal fun iniciarActualizacionUbicacion(
-    context: Context,
-    callback: (LatLng) -> Unit
-): () -> Unit {
-    val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
-    var activo = true
-    var locationCallback: LocationCallback? = null
-
-    try {
-        fusedLocationClient.lastLocation.addOnSuccessListener { location ->
-            if (!activo) return@addOnSuccessListener
-            if (location != null) {
-                callback(LatLng(location.latitude, location.longitude))
-            } else if (tienePermisoUbicacion(context)) {
-                val locationRequest = LocationRequest.Builder(
-                    Priority.PRIORITY_HIGH_ACCURACY,
-                    10_000L
-                ).build()
-
-                val activeCallback = object : LocationCallback() {
-                    override fun onLocationResult(locationResult: LocationResult) {
-                        if (!activo) return
-                        locationResult.lastLocation?.let {
-                            callback(LatLng(it.latitude, it.longitude))
-                        }
-                        fusedLocationClient.removeLocationUpdates(this)
-                    }
-                }
-                locationCallback = activeCallback
-
-                try {
-                    fusedLocationClient.requestLocationUpdates(
-                        locationRequest,
-                        activeCallback,
-                        Looper.getMainLooper()
-                    )
-                } catch (_: SecurityException) {
-                    // Manejo silencioso ante revocación de permiso
-                }
-            }
-        }
-    } catch (_: SecurityException) {
-        // Manejo silencioso ante revocación de permiso
-    }
-
-    return {
-        activo = false
-        locationCallback?.let { activeCallback ->
-            fusedLocationClient.removeLocationUpdates(activeCallback)
-        }
-    }
-}
