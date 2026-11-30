@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.turismap.app.data.repository.Comercio
+import com.turismap.app.data.resolverCategoriaComercioLocalizada
 import com.turismap.app.screens.guia.CabeceraBusquedaYPueblo
 import com.turismap.app.screens.guia.EncabezadoFeedGuia
 import com.turismap.app.screens.guia.EstadoErrorGuia
@@ -119,7 +120,10 @@ fun GuiaScreen(
                         items(state.comerciosFiltrados, key = { it.id }) { comercio ->
                             val muniNombre = state.resolverUbicacionComercio(comercio)
                                 .ifBlank { municipioPredeterminado }
-                            val categoriaNombre = state.etiquetaCategoria(comercio.categoria)
+                            val categoriaNombre = resolverCategoriaComercioLocalizada(
+                                id = comercio.categoria,
+                                etiquetaFirestore = state.etiquetaCategoria(comercio.categoria)
+                            )
                             val esFavorito = favoritosUsuario.contains(comercio.id) ||
                                 favoritosUsuario.contains("comercio:${comercio.id}")
 

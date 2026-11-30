@@ -25,6 +25,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.turismap.app.data.clasificarPlanComercio
+import com.turismap.app.data.localizarPeriodicidadPlan
+import com.turismap.app.data.nombrePlanComercioLocalizado
 import com.turismap.app.theme.FondoBlancoAdaptable
 import com.turismap.app.theme.GrisBorde
 import com.turismap.app.theme.GrisTextoSecundario
@@ -46,10 +49,15 @@ private val VerdeAcentoClaro = Color(0xFF1B4934)
 private val AmbarAcentoOscuro = Color(0xFFE9C46A)
 private val AmbarAcentoClaro = Color(0xFF9A6700)
 
-private fun formatearPrecioCompacto(precioRaw: String): String {
+private fun formatearPrecioCompacto(
+    precioRaw: String,
+    periodicidadLocalizada: String = ""
+): String {
     val partes = precioRaw.split("/").map(String::trim)
     val montoYMoneda = partes.firstOrNull().orEmpty()
-    val periodicidad = partes.getOrNull(1)?.lowercase().orEmpty()
+    val periodicidad = periodicidadLocalizada.trim().ifEmpty {
+        partes.getOrNull(1)?.lowercase().orEmpty()
+    }
     val tokens = montoYMoneda.split(" ").filter(String::isNotBlank)
     val montoCompacto = if (tokens.size == 2 && tokens[1].equals("USD", ignoreCase = true)) {
         "$${tokens[0]}"
@@ -61,6 +69,7 @@ private fun formatearPrecioCompacto(precioRaw: String): String {
 
 @Composable
 internal fun TarjetaResumenPlan(
+    planId: String = "",
     planNombre: String,
     planPrecio: String?,
     esPremium: Boolean,
@@ -69,17 +78,21 @@ internal fun TarjetaResumenPlan(
     onCambiarPlan: () -> Unit
 ) {
     val esModoOscuro = isSystemInDarkTheme()
-    val precioCompacto = remember(planPrecio) { planPrecio?.let(::formatearPrecioCompacto) }
+    val periodicidadCruda = planPrecio?.substringAfter('/', "")?.trim().orEmpty()
+    val periodicidadLocalizada = localizarPeriodicidadPlan(periodicidadCruda)
+    val precioCompacto = remember(planPrecio, periodicidadLocalizada) {
+        planPrecio?.let { formatearPrecioCompacto(it, periodicidadLocalizada) }
+    }
+    val tipoPlan = clasificarPlanComercio(planId = planId, nombre = planNombre)
+    val nombrePlanMostrar = if (planNombre.isNotBlank() || planId.isNotBlank()) {
+        nombrePlanComercioLocalizado(tipoPlan, planNombre)
+    } else ""
     val colorAcento = when {
         esPremium -> if (esModoOscuro) AmbarAcentoOscuro else AmbarAcentoClaro
         esSocio -> if (esModoOscuro) VerdeAcentoOscuro else VerdeAcentoClaro
         else -> TextoPrincipalOscuro
     }
-    val colorBorde = if (esPremium || esSocio) {
-        colorAcento.copy(alpha = if (esModoOscuro) 0.45f else 0.35f)
-    } else {
-        GrisBorde
-    }
+    val colorBorde = if (esPremium || esSocio) colorAcento.copy(alpha = if (esModoOscuro) 0.45f else 0.35f) else GrisBorde
     val colorPillFondo = if (esPremium || esSocio) {
         colorAcento.copy(alpha = if (esModoOscuro) 0.16f else 0.11f)
     } else {
@@ -99,7 +112,7 @@ internal fun TarjetaResumenPlan(
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    text = planNombre.ifBlank { stringResource(Res.string.comercio_plan_seleccionado_fallback) },
+                    text = nombrePlanMostrar.ifBlank { stringResource(Res.string.comercio_plan_seleccionado_fallback) },
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = TextoPrincipalOscuro,

@@ -47,7 +47,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turismap.app.components.RemoteImage
+import com.turismap.app.data.descripcionLocalizada
+import com.turismap.app.data.historiaLocalizada
+import com.turismap.app.data.models.CategoriaLugar
 import com.turismap.app.data.models.Lugar
+import com.turismap.app.data.resolverCategoriaComercioLocalizada
+import com.turismap.app.data.subtituloLocalizado
 import com.turismap.app.theme.FondoBlancoAdaptable
 import org.jetbrains.compose.resources.stringResource
 import turismap.shared.generated.resources.Res
@@ -56,6 +61,7 @@ import turismap.shared.generated.resources.mapa_btn_ver_comercio
 import turismap.shared.generated.resources.mapa_btn_ver_destino
 import turismap.shared.generated.resources.mapa_calificacion_resenas
 import turismap.shared.generated.resources.mapa_cd_cerrar_detalles
+import turismap.shared.generated.resources.mapa_tipo_destino_turistico
 
 @Composable
 internal fun TarjetaMarcadorMapa(
@@ -128,13 +134,20 @@ private fun TarjetaDestinoOComercioMapa(
         is MarcadorMapa.AtractivoPublico -> marcador.atractivo.imagenPrincipal
     }
     val textoEtiqueta = when (marcador) {
-        is MarcadorMapa.Comercio -> categoriasMap[marcador.comercio.categoria.trim()]
-            ?.takeIf(String::isNotBlank)
-            ?: marcador.etiquetaCategoria.ifBlank {
-                marcador.comercio.categoria.replaceFirstChar { c -> c.uppercase() }
-            }
+        is MarcadorMapa.Comercio -> {
+            val cruda = categoriasMap[marcador.comercio.categoria.trim()]
+                ?.takeIf(String::isNotBlank)
+                ?: marcador.etiquetaCategoria.ifBlank {
+                    marcador.comercio.categoria.replaceFirstChar { c -> c.uppercase() }
+                }
+            resolverCategoriaComercioLocalizada(marcador.comercio.categoria, cruda)
+        }
 
-        is MarcadorMapa.Destino -> stringResource(marcador.lugar.categoriaResuelta.etiquetaRes)
+        is MarcadorMapa.Destino -> if (marcador.lugar.categoriaResuelta != CategoriaLugar.TODOS) {
+            stringResource(marcador.lugar.categoriaResuelta.etiquetaRes)
+        } else {
+            stringResource(Res.string.mapa_tipo_destino_turistico)
+        }
         is MarcadorMapa.AtractivoPublico -> stringResource(marcador.categoria.etiquetaRes)
     }
     val direccion = when (marcador) {
@@ -156,8 +169,9 @@ private fun TarjetaDestinoOComercioMapa(
     }
     val descripcion = when (marcador) {
         is MarcadorMapa.Comercio -> marcador.comercio.descripcion
-        is MarcadorMapa.Destino -> marcador.lugar.historia
-        is MarcadorMapa.AtractivoPublico -> marcador.atractivo.descripcion
+        is MarcadorMapa.Destino -> marcador.lugar.historiaLocalizada()
+            .ifBlank { marcador.lugar.subtituloLocalizado() }
+        is MarcadorMapa.AtractivoPublico -> marcador.atractivo.descripcionLocalizada("")
     }
 
     Card(

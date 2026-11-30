@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turismap.app.components.RemoteImage
+import com.turismap.app.data.resolverCategoriaComercioLocalizada
 import com.turismap.app.theme.TerracotaTextoAdaptable
 import com.turismap.app.theme.VerdeTextoAdaptable
 import org.jetbrains.compose.resources.stringResource
@@ -273,7 +274,11 @@ private fun TarjetaItemFavorito(
             Spacer(Modifier.width(12.dp))
 
             Column(Modifier.weight(1f)) {
-                val categoriaTexto = item.categoriaRes?.let { stringResource(it) } ?: item.categoria
+                val categoriaTexto = when {
+                    item.categoriaRes != null -> stringResource(item.categoriaRes)
+                    item.esComercio -> resolverCategoriaComercioLocalizada(item.categoriaId, item.categoria)
+                    else -> item.categoria
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = categoriaTexto.uppercase(),

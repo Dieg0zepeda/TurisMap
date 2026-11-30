@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turismap.app.components.RemoteImage
+import com.turismap.app.data.descripcionLocalizada
+import com.turismap.app.data.nombreLocalizado
 import com.turismap.app.data.repository.esCoordenadaValida
 import com.turismap.app.theme.FondoBlancoAdaptable
 import org.jetbrains.compose.resources.stringResource
@@ -84,9 +86,10 @@ internal fun TarjetaAtractivoPublicoMapa(
         atractivo.municipio.trim(),
         stringResource(Res.string.mapa_atractivo_acceso_publico)
     ).filter(String::isNotBlank).distinct().joinToString(" · ")
-    val descripcion = atractivo.descripcion.trim().ifBlank {
+    val nombreMostrar = atractivo.nombreLocalizado()
+    val descripcion = atractivo.descripcionLocalizada(
         stringResource(Res.string.mapa_atractivo_sin_descripcion)
-    }
+    )
 
     Card(
         shape = RoundedCornerShape(24.dp),
@@ -103,7 +106,7 @@ internal fun TarjetaAtractivoPublicoMapa(
         ) {
             GaleriaAtractivoPublico(
                 atractivoId = atractivo.id,
-                nombreAtractivo = atractivo.nombre,
+                nombreAtractivo = nombreMostrar,
                 fotos = fotos,
                 etiquetaCategoria = stringResource(categoria.etiquetaRes),
                 colorCategoria = colorCategoria,
@@ -144,7 +147,7 @@ internal fun TarjetaAtractivoPublicoMapa(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = atractivo.nombre,
+                    text = nombreMostrar,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = paleta.airbnbOscuro,

@@ -33,7 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turismap.app.components.RemoteImage
+import com.turismap.app.data.etiquetaLocalizada
+import com.turismap.app.data.models.CategoriaLugar
 import com.turismap.app.data.models.Lugar
+import com.turismap.app.data.subtituloLocalizado
 import com.turismap.app.theme.FondoBlancoAdaptable
 import com.turismap.app.theme.GrisBorde
 import com.turismap.app.theme.GrisTextoSecundario
@@ -152,8 +155,13 @@ private fun TarjetaDestinoCarrusel(
                     color = FondoBlancoAdaptable.copy(alpha = 0.92f),
                     border = BorderStroke(0.8.dp, GrisBorde.copy(alpha = 0.75f))
                 ) {
-                    val etiqueta = lugar.atractivos.firstOrNull()?.etiqueta
-                        ?: stringResource(Res.string.explorar_etiqueta_destino_predeterminada)
+                    val etiqueta = lugar.atractivos.firstOrNull()?.etiquetaLocalizada()
+                        ?.takeIf(String::isNotBlank)
+                        ?: if (lugar.categoriaResuelta != CategoriaLugar.TODOS) {
+                            stringResource(lugar.categoriaResuelta.etiquetaRes)
+                        } else {
+                            stringResource(Res.string.explorar_etiqueta_destino_predeterminada)
+                        }
                     Text(
                         text = etiqueta,
                         fontSize = 10.sp,
@@ -183,7 +191,7 @@ private fun TarjetaDestinoCarrusel(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = lugar.subtitulo,
+                    text = lugar.subtituloLocalizado(),
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                     color = GrisTextoSecundario,

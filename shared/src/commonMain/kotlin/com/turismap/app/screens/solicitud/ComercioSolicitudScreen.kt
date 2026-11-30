@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.turismap.app.data.resolverCategoriaComercioLocalizada
 import com.turismap.app.screens.solicitud.*
 import com.turismap.app.theme.GrisBorde
 import com.turismap.app.theme.GrisTextoSecundario
@@ -69,6 +70,15 @@ fun ComercioSolicitudScreen(
     val esModoOscuro = isSystemInDarkTheme()
     val colorAcento = if (esModoOscuro) Color(0xFF6FCF97) else Color(0xFF1B4934)
     val cargandoInicial = state.cargandoPlan || state.cargandoLugares || state.cargandoCategorias
+    val etiquetasCategoriasLocalizadas = state.categorias.associate { opcion ->
+        opcion.id to resolverCategoriaComercioLocalizada(opcion.id, opcion.etiqueta)
+    }
+    val categoriaMostrar = etiquetasCategoriasLocalizadas[state.categoriaId]
+        ?: if (state.categoriaId.isNotBlank() || state.categoria.isNotBlank()) {
+            resolverCategoriaComercioLocalizada(state.categoriaId, state.categoria)
+        } else {
+            ""
+        }
 
     val lugarParaMapa = state.lugarSeleccionado
     if (state.seleccionandoUbicacion && lugarParaMapa != null) {
@@ -137,6 +147,7 @@ fun ComercioSolicitudScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     TarjetaResumenPlan(
+                        planId = state.planId,
                         planNombre = state.planNombre,
                         planPrecio = state.planPrecio,
                         esPremium = state.esPremium,
@@ -181,7 +192,7 @@ fun ComercioSolicitudScreen(
                             iconoInicio = Icons.Default.Storefront
                         )
                         CampoSelectorSolicitud(
-                            valorMostrar = state.categoria,
+                            valorMostrar = categoriaMostrar,
                             etiqueta = stringResource(Res.string.comercio_label_categoria),
                             descripcionBoton = stringResource(Res.string.comercio_cd_seleccionar_categoria),
                             iconoInicio = Icons.Default.Category,
@@ -309,7 +320,7 @@ fun ComercioSolicitudScreen(
                 iconoOpcion = Icons.Default.Category,
                 opciones = state.categorias,
                 opcionSeleccionada = { it.id == state.categoriaId },
-                etiquetaOpcion = { it.etiqueta },
+                etiquetaOpcion = { etiquetasCategoriasLocalizadas[it.id] ?: it.etiqueta },
                 claveOpcion = { it.id },
                 onDismiss = { state.selectorCategoriaAbierto = false },
                 onSeleccionar = { opcion ->

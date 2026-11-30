@@ -48,6 +48,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turismap.app.data.models.CategoriaAtractivoPublico
+import com.turismap.app.data.nombreLocalizado
+import com.turismap.app.data.resolverCategoriaComercioLocalizada
 import com.turismap.app.theme.FondoBlancoAdaptable
 import com.turismap.app.theme.SuperficieContenedorAdaptable
 import org.jetbrains.compose.resources.stringResource
@@ -319,7 +321,8 @@ private fun ListaSugerenciasMapa(
                     }
                     val detalleSecundario = when (marcador) {
                         is MarcadorMapa.Comercio -> listOf(
-                            marcador.etiquetaCategoria.ifBlank { etiquetaComercio },
+                            resolverCategoriaComercioLocalizada(marcador.comercio.categoria, marcador.etiquetaCategoria)
+                                .ifBlank { etiquetaComercio },
                             marcador.nombreMunicipio.ifBlank { marcador.comercio.direccion }
                         ).filter(String::isNotBlank).joinToString(" · ")
 
@@ -360,7 +363,11 @@ private fun ListaSugerenciasMapa(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = marcador.titulo,
+                                text = if (marcador is MarcadorMapa.AtractivoPublico) {
+                                    marcador.atractivo.nombreLocalizado()
+                                } else {
+                                    marcador.titulo
+                                },
                                 color = paleta.airbnbOscuro,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,

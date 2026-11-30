@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import com.turismap.app.data.resolverCategoriaComercioLocalizada
 import com.turismap.app.screens.detalleexperiencia.BarraInferiorExperiencia
 import com.turismap.app.screens.detalleexperiencia.CabeceraMultimediaExperiencia
 import com.turismap.app.screens.detalleexperiencia.DetalleExperienciaDatosUi
@@ -95,7 +96,7 @@ fun DetalleExperienciaScreen(
             }
             state.comercio != null -> {
                 val comercioActual = state.comercio!!
-                val datosUi = remember(
+                val datosUiBase = remember(
                     comercioActual,
                     state.resenas,
                     state.usuarioActualUid,
@@ -109,6 +110,13 @@ fun DetalleExperienciaScreen(
                         categoriasMap = state.categoriasMap,
                         municipiosMap = state.municipiosMap
                     )
+                }
+                val categoriaLocalizada = resolverCategoriaComercioLocalizada(
+                    id = comercioActual.categoria,
+                    etiquetaFirestore = datosUiBase.categoriaEtiqueta
+                )
+                val datosUi = remember(datosUiBase, categoriaLocalizada) {
+                    datosUiBase.copy(categoriaEtiqueta = categoriaLocalizada)
                 }
                 val pagerState = rememberPagerState(
                     pageCount = { datosUi.fotos.size.coerceAtLeast(1) }

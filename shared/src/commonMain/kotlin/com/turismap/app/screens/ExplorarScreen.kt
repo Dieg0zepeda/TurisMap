@@ -27,6 +27,7 @@ import com.turismap.app.data.repository.Comercio
 import com.turismap.app.data.repository.ComercioRepository
 import com.turismap.app.data.repository.EstadoPublicados
 import com.turismap.app.data.repository.LugaresRepository
+import com.turismap.app.data.resolverCategoriaComercioLocalizada
 import com.turismap.app.screens.guia.rememberGuiaPaleta
 import com.turismap.app.theme.*
 import kotlinx.coroutines.CancellationException
@@ -161,10 +162,8 @@ fun ExplorarScreen(
                 ?: item.municipio.trim().ifBlank { item.direccion.trim() }
         }
     }
-    val resolverEtiquetaCategoria: (String) -> String = remember(mapaCategorias) {
-        { categoriaId ->
-            mapaCategorias[categoriaId.trim()]?.takeIf(String::isNotBlank) ?: categoriaId.trim()
-        }
+    val resolverEtiquetaCategoria: @Composable (String) -> String = { categoriaId ->
+        resolverCategoriaComercioLocalizada(categoriaId, mapaCategorias[categoriaId.trim()].orEmpty())
     }
 
     val esModoOscuro = isSystemInDarkTheme()

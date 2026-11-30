@@ -1,12 +1,15 @@
 package com.turismap.app.screens.perfil
 
 import com.turismap.app.data.models.CategoriaComercio
+import com.turismap.app.data.models.CategoriaLugar
 import com.turismap.app.data.models.Lugar
 import com.turismap.app.data.repository.Comercio
 import com.turismap.app.data.repository.ComercioRepository
 import com.turismap.app.data.repository.LugaresRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.StringResource
+import turismap.shared.generated.resources.Res
+import turismap.shared.generated.resources.explorar_etiqueta_destino_predeterminada
 
 internal enum class CategoriaFavorito {
     TODOS,
@@ -18,6 +21,7 @@ internal data class ItemFavoritoUi(
     val id: String,
     val idFavoritoOriginal: String,
     val nombre: String,
+    val categoriaId: String = "",
     val categoria: String = "",
     val categoriaRes: StringResource? = null,
     val imagenUrl: String,
@@ -82,11 +86,16 @@ internal fun resolverFavoritosDesdeCatalogos(
         val lugar = todosLugares[idLimpio]
         if (lugar != null) {
             if (!clavesVistas.add(false to lugar.id)) return@mapNotNull null
+            val categoriaLugarRes = if (lugar.categoriaResuelta != CategoriaLugar.TODOS) {
+                lugar.categoriaResuelta.etiquetaRes
+            } else {
+                Res.string.explorar_etiqueta_destino_predeterminada
+            }
             ItemFavoritoUi(
                 id = lugar.id,
                 idFavoritoOriginal = idOriginal,
                 nombre = lugar.nombre,
-                categoriaRes = lugar.categoriaResuelta.etiquetaRes,
+                categoriaRes = categoriaLugarRes,
                 imagenUrl = lugar.imagenPortadaUrl,
                 calificacion = lugar.calificacion.takeIf { it > 0.0 },
                 esComercio = false
@@ -102,6 +111,7 @@ internal fun resolverFavoritosDesdeCatalogos(
                     id = comercio.id,
                     idFavoritoOriginal = idOriginal,
                     nombre = comercio.nombre,
+                    categoriaId = comercio.categoria,
                     categoria = etiquetaCategoria,
                     imagenUrl = comercio.imagenUrls.firstOrNull().orEmpty(),
                     calificacion = comercio.calificacionPromedio?.takeIf { it > 0.0 },

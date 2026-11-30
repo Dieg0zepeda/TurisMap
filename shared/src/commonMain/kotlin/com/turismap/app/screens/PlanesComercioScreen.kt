@@ -20,6 +20,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.turismap.app.data.TipoPlanComercioUi
+import com.turismap.app.data.beneficiosPlanComercioLocalizados
+import com.turismap.app.data.clasificarPlanComercio
+import com.turismap.app.data.descripcionPlanComercioLocalizada
+import com.turismap.app.data.localizarPeriodicidadPlan
+import com.turismap.app.data.nombrePlanComercioLocalizado
 import com.turismap.app.data.repository.ComercioRepository
 import com.turismap.app.data.repository.PlanComercio
 import com.turismap.app.theme.FondoBlancoAdaptable
@@ -52,30 +58,17 @@ private val AmbarPremiumClaro = Color(0xFF9A6700)
 private val SuperficieSocioOscuro = Color(0xFF18241F)
 private val SuperficieSocioClaro = Color(0xFFF3FAF6)
 
-private enum class TipoPlanVisual(val prioridadVisual: Int) { SOCIO(0), PREMIUM(1), BASICO(2), OTRO(3) }
 private data class PrecioVisualPlan(val montoPrincipal: String, val sufijo: String?)
 
-private fun clasificarPlanVisual(plan: PlanComercio): TipoPlanVisual {
-    val id = plan.documentId.trim().lowercase()
-    val nombre = plan.nombre.trim().lowercase()
-    return when {
-        id == "socio_turismap" -> TipoPlanVisual.SOCIO
-        id == "socio_premium" -> TipoPlanVisual.PREMIUM
-        id == "presencia_basica" -> TipoPlanVisual.BASICO
-        nombre.contains("premium") || plan.precio == 25.0 -> TipoPlanVisual.PREMIUM
-        nombre.contains("socio") || plan.precio == 15.0 -> TipoPlanVisual.SOCIO
-        nombre.contains("básic") || nombre.contains("basic") ||
-            nombre.contains("presencia") || plan.precio == 5.0 -> TipoPlanVisual.BASICO
-        else -> TipoPlanVisual.OTRO
-    }
-}
-
-private fun formatearPrecioVisual(plan: PlanComercio): PrecioVisualPlan? {
+private fun formatearPrecioVisual(
+    plan: PlanComercio,
+    periodicidadLocalizada: String = plan.periodicidad
+): PrecioVisualPlan? {
     val valor = plan.precio?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
     val valorTexto = valor.toString()
     val numero = if (valorTexto.endsWith(".0")) valorTexto.dropLast(2) else valorTexto
     val monedaLimpia = plan.moneda.trim()
-    val periodicidadLimpia = plan.periodicidad.trim().lowercase()
+    val periodicidadLimpia = periodicidadLocalizada.trim().lowercase()
     val esDolar = monedaLimpia.equals("USD", ignoreCase = true) || monedaLimpia == "$"
     val montoPrincipal = if (esDolar) "$$numero" else numero
     val sufijo = buildList {
@@ -131,7 +124,7 @@ fun PlanesComercioScreen(
     }
 
     val planesOrdenados = remember(planes) {
-        planes.sortedWith(compareBy<PlanComercio>({ clasificarPlanVisual(it).prioridadVisual }, { it.orden }))
+        planes.sortedWith(compareBy<PlanComercio>({ clasificarPlanComercio(it).prioridadVisual }, { it.orden }))
     }
     val descripcionRepetida = remember(planes) {
         val descripciones = planes.map { it.descripcion.trim() }.filter(String::isNotBlank)
@@ -203,7 +196,7 @@ fun PlanesComercioScreen(
                         planesOrdenados.forEach { plan ->
                             TarjetaPlanComercio(
                                 plan = plan,
-                                tipo = clasificarPlanVisual(plan),
+                                tipo = clasificarPlanComercio(plan),
                                 descripcionPropia = descripcionPropiaDelPlan(plan, descripcionRepetida),
                                 onSolicitar = { onSolicitarPlan(plan) },
                                 habilitado = !cargando && errorCarga == null
@@ -221,15 +214,21 @@ fun PlanesComercioScreen(
 @Composable
 private fun TarjetaPlanComercio(
     plan: PlanComercio,
-    tipo: TipoPlanVisual,
+    tipo: TipoPlanComercioUi,
     descripcionPropia: String?,
     onSolicitar: () -> Unit,
     habilitado: Boolean
 ) {
     val esModoOscuro = isSystemInDarkTheme()
-    val esSocio = tipo == TipoPlanVisual.SOCIO
-    val esPremium = tipo == TipoPlanVisual.PREMIUM
-    val precioVisual = remember(plan.precio, plan.moneda, plan.periodicidad) { formatearPrecioVisual(plan) }
+    val esSocio = tipo == TipoPlanComercioUi.SOCIO
+    val esPremium = tipo == TipoPlanComercioUi.PREMIUM
+    val periodicidadTexto = localizarPeriodicidadPlan(plan.periodicidad)
+    val precioVisual = remember(plan.precio, plan.moneda, periodicidadTexto) {
+        formatearPrecioVisual(plan, periodicidadTexto)
+    }
+    val nombreMostrar = nombrePlanComercioLocalizado(tipo, plan.nombre)
+    val descripcionMostrar = descripcionPlanComercioLocalizada(tipo, descripcionPropia)
+    val beneficiosMostrar = beneficiosPlanComercioLocalizados(tipo, plan.beneficios)
 
     val colorAcento = when {
         esSocio -> if (esModoOscuro) VerdeSalviaOscuro else VerdeBosqueClaro
@@ -257,7 +256,7 @@ private fun TarjetaPlanComercio(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(plan.nombre, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextoPrincipalOscuro, modifier = Modifier.weight(1f))
+                Text(nombreMostrar, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextoPrincipalOscuro, modifier = Modifier.weight(1f))
                 if (esSocio) {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
@@ -287,8 +286,8 @@ private fun TarjetaPlanComercio(
                 Text(stringResource(Res.string.planes_precio_consultar), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colorPrecio)
             }
 
-            if (!descripcionPropia.isNullOrBlank()) {
-                Text(descripcionPropia, fontSize = 13.5.sp, color = GrisTextoSecundario, lineHeight = 19.sp)
+            if (!descripcionMostrar.isNullOrBlank()) {
+                Text(descripcionMostrar, fontSize = 13.5.sp, color = GrisTextoSecundario, lineHeight = 19.sp)
             }
 
             HorizontalDivider(
@@ -297,7 +296,7 @@ private fun TarjetaPlanComercio(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                plan.beneficios.forEach { beneficio ->
+                beneficiosMostrar.forEach { beneficio ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = colorAcento, modifier = Modifier.size(18.dp).offset(y = 1.dp))
                         Text(beneficio, fontSize = 13.5.sp, color = TextoPrincipalOscuro, lineHeight = 19.sp)
@@ -319,7 +318,7 @@ private fun TarjetaPlanComercio(
 
 @Composable
 private fun BotonPlanComercio(
-    tipo: TipoPlanVisual,
+    tipo: TipoPlanComercioUi,
     colorAcento: Color,
     esModoOscuro: Boolean,
     habilitado: Boolean,
@@ -327,7 +326,7 @@ private fun BotonPlanComercio(
 ) {
     val texto = stringResource(Res.string.planes_btn_solicitar)
     when (tipo) {
-        TipoPlanVisual.SOCIO -> Button(
+        TipoPlanComercioUi.SOCIO -> Button(
             onClick = onSolicitar,
             enabled = habilitado,
             modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -335,7 +334,7 @@ private fun BotonPlanComercio(
             colors = ButtonDefaults.buttonColors(containerColor = TerracotaCta, contentColor = Color.White)
         ) { Text(texto, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
 
-        TipoPlanVisual.PREMIUM -> OutlinedButton(
+        TipoPlanComercioUi.PREMIUM -> OutlinedButton(
             onClick = onSolicitar,
             enabled = habilitado,
             modifier = Modifier.fillMaxWidth().height(48.dp),

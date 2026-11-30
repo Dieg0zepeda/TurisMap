@@ -66,7 +66,7 @@ private val ALTO_CARRUSEL_DESTACADAS =
 internal fun CarruselExperienciasDestacadas(
     comerciosDestacados: List<Comercio>,
     resolverUbicacion: (Comercio) -> String,
-    resolverCategoria: (String) -> String,
+    resolverCategoria: @Composable (String) -> String,
     onComercioClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
