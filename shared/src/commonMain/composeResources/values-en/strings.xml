@@ -106,6 +106,10 @@
     <string name="perfil_privacidad_correo_enviado">We\'ll send you an email.</string>
     <string name="perfil_privacidad_enlace_enviado">We sent a reset link to %1$s.</string>
     <string name="perfil_privacidad_error_enviar_correo">Could not send the email.</string>
+    <string name="perfil_restablecer_dialogo_titulo">Reset password?</string>
+    <string name="perfil_restablecer_dialogo_mensaje_correo">We\'ll send a link to reset your password to %1$s.</string>
+    <string name="perfil_restablecer_dialogo_mensaje_general">We\'ll send a link to reset your password to the email associated with your account.</string>
+    <string name="perfil_restablecer_dialogo_confirmar">Send link</string>
     <string name="perfil_favoritos_titulo">My Favorites</string>
     <string name="perfil_favoritos_total_guardados">%1$d saved in total</string>
     <string name="perfil_favoritos_filtro_todos">All</string>
@@ -549,6 +553,28 @@
     <string name="legal_error_abrir_enlace">Could not open the link on this device.</string>
     <string name="perfil_opcion_privacidad_subtitulo">Learn how we protect and use your data</string>
     <string name="perfil_opcion_terminos_subtitulo">Review TurisMap terms of service</string>
+    <string name="legal_ultima_actualizacion">Updated: November 2026</string>
+    <string name="legal_btn_entendido">Got it</string>
+    <string name="legal_terminos_1_titulo">1. Purpose and acceptance</string>
+    <string name="legal_terminos_1_cuerpo">These Terms and Conditions govern access to and use of the TurisMap mobile application and its associated web platform. By registering, browsing, or publishing information within the ecosystem, you expressly accept these provisions.</string>
+    <string name="legal_terminos_2_titulo">2. User profiles and access</string>
+    <string name="legal_terminos_2_cuerpo">Access is segmented by role: Travelers use the mobile app to explore destinations and post reviews; Business Partners manage their establishments through the Partner Portal; and Administrators moderate and oversee the platform. Sharing credentials or attempting to access modules restricted to other roles is prohibited.</string>
+    <string name="legal_terminos_3_titulo">3. Business accuracy and geolocation</string>
+    <string name="legal_terminos_3_cuerpo">Owners of registered businesses are responsible for keeping their operational details accurate and up to date (name, category, business hours, reference prices, contact information, and GPS coordinates). TurisMap may suspend or remove listings containing false, inaccurate, or unlawful information under the laws in force in El Salvador.</string>
+    <string name="legal_terminos_4_titulo">4. Multimedia content and intellectual property</string>
+    <string name="legal_terminos_4_cuerpo">TurisMap\'s design, architecture, source code, and logos belong to its development team. By uploading photographs via Cloudinary, the business partner represents that they hold the rights to such images and grants TurisMap a non-exclusive license to display them in the application and its directories.</string>
+    <string name="legal_terminos_5_titulo">5. Limitation of liability</string>
+    <string name="legal_terminos_5_cuerpo">TurisMap acts as an informational intermediation and tourism promotion platform. Transactions, reservations, and the quality of products or services are the sole responsibility of each affiliated business. GPS routes are provided as a reference guide subject to road and connectivity conditions.</string>
+    <string name="legal_privacidad_1_titulo">1. Personal data we collect</string>
+    <string name="legal_privacidad_1_cuerpo">When you create an account, we collect only the data necessary to operate your profile: full name, email address, and, in the case of business applications, phone number and business details.</string>
+    <string name="legal_privacidad_2_titulo">2. Use of information and cloud services</string>
+    <string name="legal_privacidad_2_cuerpo">Your data is used exclusively for secure authentication via Firebase Authentication, managing your account and reviews in Cloud Firestore, and operational communication regarding applications or notifications. Business and profile photographs are hosted in an optimized manner on Cloudinary.</string>
+    <string name="legal_privacidad_3_titulo">3. Location and map services</string>
+    <string name="legal_privacidad_3_cuerpo">If you grant location permission, the app uses Google Cloud Maps Platform solely while you browse the map to show your position, calculate distances, and plot routes to destinations along Ruta de las Flores.</string>
+    <string name="legal_privacidad_4_titulo">4. Protection and confidentiality</string>
+    <string name="legal_privacidad_4_cuerpo">TurisMap does not sell, rent, or transfer personal databases to third parties unrelated to the technological operation of the service. Data access is protected through role-based security rules.</string>
+    <string name="legal_privacidad_5_titulo">5. Control over your account and data</string>
+    <string name="legal_privacidad_5_cuerpo">You can update your information, delete your notifications, or request the permanent deletion of your account and its associated data directly from the Profile section of the application.</string>
 
     <!-- Account and data deletion -->
     <string name="perfil_btn_eliminar_cuenta">Delete account</string>

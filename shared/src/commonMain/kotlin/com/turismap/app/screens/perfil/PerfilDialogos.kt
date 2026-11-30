@@ -53,6 +53,11 @@ import turismap.shared.generated.resources.perfil_eliminar_instruccion_contrasen
 import turismap.shared.generated.resources.perfil_eliminar_instruccion_google
 import turismap.shared.generated.resources.perfil_eliminar_procesando
 import turismap.shared.generated.resources.perfil_eliminar_titulo
+import turismap.shared.generated.resources.perfil_privacidad_enviando
+import turismap.shared.generated.resources.perfil_restablecer_dialogo_confirmar
+import turismap.shared.generated.resources.perfil_restablecer_dialogo_mensaje_correo
+import turismap.shared.generated.resources.perfil_restablecer_dialogo_mensaje_general
+import turismap.shared.generated.resources.perfil_restablecer_dialogo_titulo
 
 @Composable
 internal fun DialogoEditarPerfil(
@@ -235,6 +240,74 @@ internal fun DialogoEliminarCuenta(
             TextButton(
                 onClick = onDismiss,
                 enabled = !eliminandoCuenta,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(stringResource(Res.string.btn_cancelar), color = paleta.colorTextoPrincipal)
+            }
+        }
+    )
+}
+
+@Composable
+internal fun DialogoConfirmarRestablecerContrasena(
+    correoUsuario: String?,
+    enviando: Boolean,
+    paleta: PerfilPaleta,
+    onConfirmarClick: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val correoLimpio = correoUsuario?.trim()?.takeIf(String::isNotEmpty)
+    val mensaje = if (correoLimpio != null) {
+        stringResource(Res.string.perfil_restablecer_dialogo_mensaje_correo, correoLimpio)
+    } else {
+        stringResource(Res.string.perfil_restablecer_dialogo_mensaje_general)
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!enviando) onDismiss() },
+        containerColor = paleta.fondoTarjeta,
+        title = {
+            Text(
+                text = stringResource(Res.string.perfil_restablecer_dialogo_titulo),
+                fontWeight = FontWeight.Bold,
+                color = paleta.colorTextoPrincipal
+            )
+        },
+        text = {
+            Text(
+                text = mensaje,
+                fontSize = 14.sp,
+                color = paleta.colorTextoPrincipal,
+                lineHeight = 20.sp
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirmarClick,
+                enabled = !enviando,
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                if (enviando) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(Res.string.perfil_privacidad_enviando))
+                } else {
+                    Text(stringResource(Res.string.perfil_restablecer_dialogo_confirmar))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !enviando,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text(stringResource(Res.string.btn_cancelar), color = paleta.colorTextoPrincipal)

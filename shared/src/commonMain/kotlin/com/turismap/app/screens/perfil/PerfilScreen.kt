@@ -19,19 +19,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.turismap.app.components.DocumentoLegalSheet
+import com.turismap.app.components.TipoDocumentoLegal
 import com.turismap.app.components.rememberSelectorImagen
-import com.turismap.app.data.EnlacesLegales
+import com.turismap.app.data.repository.AutenticacionRepository
 import com.turismap.app.screens.perfil.ALTURA_BARRA_COMPACTA_PERFIL
 import com.turismap.app.screens.perfil.ALTURA_ESPACIADOR_PERFIL
 import com.turismap.app.screens.perfil.BarraSuperiorCompactaPerfil
 import com.turismap.app.screens.perfil.ContenidoCabeceraPerfilParalaje
+import com.turismap.app.screens.perfil.DialogoConfirmarRestablecerContrasena
 import com.turismap.app.screens.perfil.DialogoEditarPerfil
 import com.turismap.app.screens.perfil.DialogoEliminarCuenta
 import com.turismap.app.screens.perfil.FondoCabeceraPerfilParalaje
@@ -59,14 +63,8 @@ fun PerfilScreen(
     val state = rememberPerfilState()
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
-    val uriHandler = LocalUriHandler.current
-    val abrirEnlaceLegal: (String) -> Unit = { url ->
-        try {
-            uriHandler.openUri(url)
-        } catch (_: Exception) {
-            state.mostrarErrorAbrirEnlace()
-        }
-    }
+    var documentoLegalActivo by remember { mutableStateOf<TipoDocumentoLegal?>(null) }
+    var mostrarDialogoRestablecerContrasena by remember { mutableStateOf(false) }
 
     val distanciaColapsoPx = remember(density) {
         with(density) { (ALTURA_ESPACIADOR_PERFIL - ALTURA_BARRA_COMPACTA_PERFIL).toPx() }
@@ -187,9 +185,13 @@ fun PerfilScreen(
                         cerrandoSesion = state.cerrandoSesion,
                         eliminandoCuenta = state.eliminandoCuenta,
                         paleta = paleta,
-                        onCambiarContrasenaClick = { state.enviarRestablecimientoContrasena() },
-                        onPoliticaPrivacidadClick = { abrirEnlaceLegal(EnlacesLegales.URL_POLITICA_PRIVACIDAD) },
-                        onTerminosClick = { abrirEnlaceLegal(EnlacesLegales.URL_TERMINOS_CONDICIONES) },
+                        onCambiarContrasenaClick = {
+                            if (state.usaProveedorContrasena && !state.enviandoRecuperacion) {
+                                mostrarDialogoRestablecerContrasena = true
+                            }
+                        },
+                        onPoliticaPrivacidadClick = { documentoLegalActivo = TipoDocumentoLegal.POLITICA_PRIVACIDAD },
+                        onTerminosClick = { documentoLegalActivo = TipoDocumentoLegal.TERMINOS_CONDICIONES },
                         onEliminarCuentaClick = { state.abrirDialogoEliminarCuenta() },
                         onCerrarSesionClick = { state.cerrarSesion(onCerrarSesionClick) }
                     )
@@ -262,6 +264,32 @@ fun PerfilScreen(
                 )
             },
             onDismiss = { state.cerrarDialogoEliminarCuenta() }
+        )
+    }
+
+    if (mostrarDialogoRestablecerContrasena) {
+        val correoRecuperacion = state.usuarioBD?.email?.trim()?.takeIf(String::isNotEmpty)
+            ?: AutenticacionRepository.usuarioActual?.email?.trim()?.takeIf(String::isNotEmpty)
+        DialogoConfirmarRestablecerContrasena(
+            correoUsuario = correoRecuperacion,
+            enviando = state.enviandoRecuperacion,
+            paleta = paleta,
+            onConfirmarClick = {
+                mostrarDialogoRestablecerContrasena = false
+                state.enviarRestablecimientoContrasena()
+            },
+            onDismiss = {
+                if (!state.enviandoRecuperacion) {
+                    mostrarDialogoRestablecerContrasena = false
+                }
+            }
+        )
+    }
+
+    documentoLegalActivo?.let { tipo ->
+        DocumentoLegalSheet(
+            tipo = tipo,
+            onDismiss = { documentoLegalActivo = null }
         )
     }
 }

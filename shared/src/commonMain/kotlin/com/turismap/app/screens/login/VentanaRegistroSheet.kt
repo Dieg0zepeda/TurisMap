@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,7 +56,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.turismap.app.data.EnlacesLegales
+import com.turismap.app.components.DocumentoLegalSheet
+import com.turismap.app.components.TipoDocumentoLegal
 import com.turismap.app.data.repository.AutenticacionRepository
 import com.turismap.app.screens.esEmailValido
 import kotlinx.coroutines.CancellationException
@@ -80,7 +80,6 @@ import turismap.shared.generated.resources.auth_registro_intereses_titulo
 import turismap.shared.generated.resources.auth_registro_nombre_label
 import turismap.shared.generated.resources.auth_registro_terminos
 import turismap.shared.generated.resources.auth_registro_titulo
-import turismap.shared.generated.resources.legal_error_abrir_enlace
 import turismap.shared.generated.resources.legal_politica_privacidad
 import turismap.shared.generated.resources.legal_terminos_condiciones
 import turismap.shared.generated.resources.repo_auth_error_contrasena_longitud
@@ -102,17 +101,8 @@ internal fun VentanaRegistroSheet(
     var aceptoTerminos by remember { mutableStateOf(false) }
     var cargando by remember { mutableStateOf(false) }
     var mensajeError by remember { mutableStateOf<String?>(null) }
+    var documentoLegalActivo by remember { mutableStateOf<TipoDocumentoLegal?>(null) }
     val coroutineScope = rememberCoroutineScope()
-    val uriHandler = LocalUriHandler.current
-    val abrirEnlaceLegal: (String) -> Unit = { url ->
-        try {
-            uriHandler.openUri(url)
-        } catch (_: Exception) {
-            coroutineScope.launch {
-                mensajeError = getString(Res.string.legal_error_abrir_enlace)
-            }
-        }
-    }
 
     var interesCascadas by remember { mutableStateOf(false) }
     var interesCafe by remember { mutableStateOf(false) }
@@ -276,7 +266,7 @@ internal fun VentanaRegistroSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(
-                    onClick = { abrirEnlaceLegal(EnlacesLegales.URL_TERMINOS_CONDICIONES) },
+                    onClick = { documentoLegalActivo = TipoDocumentoLegal.TERMINOS_CONDICIONES },
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                 ) {
@@ -289,7 +279,7 @@ internal fun VentanaRegistroSheet(
                     )
                 }
                 TextButton(
-                    onClick = { abrirEnlaceLegal(EnlacesLegales.URL_POLITICA_PRIVACIDAD) },
+                    onClick = { documentoLegalActivo = TipoDocumentoLegal.POLITICA_PRIVACIDAD },
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                 ) {
@@ -351,5 +341,12 @@ internal fun VentanaRegistroSheet(
                 }
             }
         }
+    }
+
+    documentoLegalActivo?.let { tipo ->
+        DocumentoLegalSheet(
+            tipo = tipo,
+            onDismiss = { documentoLegalActivo = null }
+        )
     }
 }
