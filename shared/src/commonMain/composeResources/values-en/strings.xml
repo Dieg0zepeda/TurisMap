@@ -527,6 +527,16 @@
     <string name="notificaciones_tiempo_horas">%1$d h ago</string>
     <string name="notificaciones_tiempo_dias">%1$d d ago</string>
     <string name="notificaciones_negocio_fallback">your business</string>
+    <string name="notificaciones_cd_limpiar_todas">Clear all notifications</string>
+    <string name="notificaciones_cd_eliminar_una">Delete notification</string>
+    <string name="notificaciones_dialogo_limpiar_titulo">Delete all notifications?</string>
+    <string name="notificaciones_dialogo_limpiar_mensaje">All your received notifications will be permanently deleted. This action cannot be undone.</string>
+    <string name="notificaciones_dialogo_limpiar_confirmar">Delete all</string>
+    <string name="notificaciones_dialogo_limpiar_procesando">Deleting…</string>
+    <string name="notificaciones_eliminada">Notification deleted.</string>
+    <string name="notificaciones_todas_eliminadas">All notifications were deleted.</string>
+    <string name="notificaciones_error_eliminar">Could not delete the notification.</string>
+    <string name="notificaciones_error_eliminar_todas">Could not delete notifications.</string>
 
     <!-- Additional business request validations -->
     <string name="repo_error_sitio_web_longitud">Website URL cannot exceed 300 characters.</string>

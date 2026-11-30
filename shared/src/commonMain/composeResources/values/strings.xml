@@ -527,6 +527,16 @@
     <string name="notificaciones_tiempo_horas">Hace %1$d h</string>
     <string name="notificaciones_tiempo_dias">Hace %1$d d</string>
     <string name="notificaciones_negocio_fallback">tu negocio</string>
+    <string name="notificaciones_cd_limpiar_todas">Limpiar todas las notificaciones</string>
+    <string name="notificaciones_cd_eliminar_una">Eliminar notificación</string>
+    <string name="notificaciones_dialogo_limpiar_titulo">¿Eliminar todas las notificaciones?</string>
+    <string name="notificaciones_dialogo_limpiar_mensaje">Se borrarán permanentemente todas tus notificaciones recibidas. Esta acción no se puede deshacer.</string>
+    <string name="notificaciones_dialogo_limpiar_confirmar">Eliminar todas</string>
+    <string name="notificaciones_dialogo_limpiar_procesando">Eliminando…</string>
+    <string name="notificaciones_eliminada">Notificación eliminada.</string>
+    <string name="notificaciones_todas_eliminadas">Todas las notificaciones fueron eliminadas.</string>
+    <string name="notificaciones_error_eliminar">No se pudo eliminar la notificación.</string>
+    <string name="notificaciones_error_eliminar_todas">No se pudieron eliminar las notificaciones.</string>
 
     <!-- Validación adicional de solicitudes de comercio -->
     <string name="repo_error_sitio_web_longitud">El sitio web no puede exceder los 300 caracteres.</string>

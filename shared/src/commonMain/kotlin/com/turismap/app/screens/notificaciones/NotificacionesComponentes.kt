@@ -3,18 +3,7 @@ package com.turismap.app.screens.notificaciones
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,21 +11,16 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +40,7 @@ import turismap.shared.generated.resources.notificaciones_badge_aviso
 import turismap.shared.generated.resources.notificaciones_badge_rechazada
 import turismap.shared.generated.resources.notificaciones_btn_ver_comercio
 import turismap.shared.generated.resources.notificaciones_btn_ver_planes
+import turismap.shared.generated.resources.notificaciones_cd_eliminar_una
 import turismap.shared.generated.resources.notificaciones_cd_no_leida
 import turismap.shared.generated.resources.notificaciones_mensaje_aprobada_default
 import turismap.shared.generated.resources.notificaciones_mensaje_default
@@ -78,6 +63,7 @@ internal fun TarjetaNotificacion(
     paleta: NotificacionesPaleta,
     procesando: Boolean,
     onMarcarLeida: () -> Unit,
+    onEliminar: () -> Unit,
     onVerComercio: (String) -> Unit,
     onVerPlanes: () -> Unit
 ) {
@@ -160,6 +146,7 @@ internal fun TarjetaNotificacion(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f, fill = false),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -198,12 +185,39 @@ internal fun TarjetaNotificacion(
                     }
                 }
 
-                if (textoFecha.isNotBlank()) {
-                    Text(
-                        text = textoFecha,
-                        color = paleta.textoSecundario,
-                        fontSize = 11.5.sp
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (textoFecha.isNotBlank()) {
+                        Text(
+                            text = textoFecha,
+                            color = paleta.textoSecundario,
+                            fontSize = 11.5.sp,
+                            maxLines = 1
+                        )
+                    }
+
+                    if (notificacion.id.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .clickable(
+                                    enabled = !procesando,
+                                    role = Role.Button,
+                                    onClick = onEliminar
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(Res.string.notificaciones_cd_eliminar_una),
+                                tint = paleta.textoSecundario.copy(alpha = if (procesando) 0.38f else 0.78f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
                 }
             }
 

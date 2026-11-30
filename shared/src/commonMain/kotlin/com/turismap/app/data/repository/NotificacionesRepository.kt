@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.compose.resources.getString
 import turismap.shared.generated.resources.Res
+import turismap.shared.generated.resources.notificaciones_error_eliminar
+import turismap.shared.generated.resources.notificaciones_error_eliminar_todas
 import turismap.shared.generated.resources.notificaciones_error_marcar_leida
 import turismap.shared.generated.resources.notificaciones_error_marcar_todas
 import turismap.shared.generated.resources.notificaciones_error_sesion
@@ -149,6 +151,57 @@ object NotificacionesRepository {
             throw AutenticacionRepository.traducirErrorAuth(
                 error = error,
                 porDefectoRes = Res.string.notificaciones_error_marcar_todas
+            )
+        }
+    }
+
+    suspend fun eliminarNotificacion(notificacionId: String) {
+        val idLimpio = notificacionId.trim()
+        if (idLimpio.isEmpty()) return
+
+        val uid = Firebase.auth.currentUser?.uid
+            ?: throw IllegalStateException(getString(Res.string.notificaciones_error_sesion))
+
+        try {
+            firestore.collection("usuarios")
+                .document(uid)
+                .collection("notificaciones")
+                .document(idLimpio)
+                .delete()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            throw AutenticacionRepository.traducirErrorAuth(
+                error = error,
+                porDefectoRes = Res.string.notificaciones_error_eliminar
+            )
+        }
+    }
+
+    suspend fun eliminarTodasLasNotificaciones() {
+        val uid = Firebase.auth.currentUser?.uid
+            ?: throw IllegalStateException(getString(Res.string.notificaciones_error_sesion))
+
+        try {
+            val coleccion = firestore.collection("usuarios")
+                .document(uid)
+                .collection("notificaciones")
+            while (true) {
+                val documentos = coleccion.limit(TAMANO_LOTE_BATCH).get().documents
+                if (documentos.isEmpty()) break
+                val lote = firestore.batch()
+                documentos.forEach { documento ->
+                    lote.delete(coleccion.document(documento.id))
+                }
+                lote.commit()
+                if (documentos.size < TAMANO_LOTE_BATCH) break
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            throw AutenticacionRepository.traducirErrorAuth(
+                error = error,
+                porDefectoRes = Res.string.notificaciones_error_eliminar_todas
             )
         }
     }

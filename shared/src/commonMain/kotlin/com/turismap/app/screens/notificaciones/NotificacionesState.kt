@@ -30,10 +30,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import turismap.shared.generated.resources.Res
+import turismap.shared.generated.resources.notificaciones_eliminada
 import turismap.shared.generated.resources.notificaciones_error_cargar
+import turismap.shared.generated.resources.notificaciones_error_eliminar
+import turismap.shared.generated.resources.notificaciones_error_eliminar_todas
 import turismap.shared.generated.resources.notificaciones_error_marcar_leida
 import turismap.shared.generated.resources.notificaciones_error_marcar_todas
 import turismap.shared.generated.resources.notificaciones_error_sesion
+import turismap.shared.generated.resources.notificaciones_todas_eliminadas
 import turismap.shared.generated.resources.notificaciones_todas_marcadas
 
 internal data class NotificacionesPaleta(
@@ -96,6 +100,8 @@ internal class NotificacionesState(
     var errorCarga by mutableStateOf<String?>(null)
     var intentoCarga by mutableIntStateOf(0)
     var marcandoTodas by mutableStateOf(false)
+    var eliminandoTodas by mutableStateOf(false)
+    var mostrarDialogoEliminarTodas by mutableStateOf(false)
     var idsProcesando by mutableStateOf<Set<String>>(emptySet())
 
     val cantidadNoLeidas: Int by derivedStateOf {
@@ -112,9 +118,20 @@ internal class NotificacionesState(
         intentoCarga++
     }
 
+    fun abrirDialogoEliminarTodas() {
+        if (eliminandoTodas || marcandoTodas || notificaciones.isEmpty()) return
+        mostrarDialogoEliminarTodas = true
+    }
+
+    fun cerrarDialogoEliminarTodas() {
+        if (!eliminandoTodas) {
+            mostrarDialogoEliminarTodas = false
+        }
+    }
+
     fun marcarComoLeida(notificacion: Notificacion) {
         val id = notificacion.id.trim()
-        if (notificacion.leida || id.isEmpty() || marcandoTodas || idsProcesando.contains(id)) {
+        if (notificacion.leida || id.isEmpty() || marcandoTodas || eliminandoTodas || idsProcesando.contains(id)) {
             return
         }
 
@@ -136,7 +153,7 @@ internal class NotificacionesState(
 
     fun marcarTodasComoLeidas() {
         val pendientes = idsNoLeidas
-        if (marcandoTodas || pendientes.isEmpty()) return
+        if (marcandoTodas || eliminandoTodas || pendientes.isEmpty()) return
 
         marcandoTodas = true
         coroutineScope.launch {
@@ -151,6 +168,55 @@ internal class NotificacionesState(
                 snackbarHostState.showSnackbar(mensaje)
             } finally {
                 marcandoTodas = false
+            }
+        }
+    }
+
+    fun eliminarNotificacion(id: String) {
+        val idLimpio = id.trim()
+        if (idLimpio.isEmpty() || eliminandoTodas || marcandoTodas || idsProcesando.contains(idLimpio)) {
+            return
+        }
+
+        idsProcesando = idsProcesando + idLimpio
+        coroutineScope.launch {
+            try {
+                NotificacionesRepository.eliminarNotificacion(idLimpio)
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(getString(Res.string.notificaciones_eliminada))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val mensaje = error.message?.takeIf(String::isNotBlank)
+                    ?: getString(Res.string.notificaciones_error_eliminar)
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(mensaje)
+            } finally {
+                idsProcesando = idsProcesando - idLimpio
+            }
+        }
+    }
+
+    fun eliminarTodasLasNotificaciones() {
+        if (eliminandoTodas || marcandoTodas || notificaciones.isEmpty()) return
+
+        eliminandoTodas = true
+        coroutineScope.launch {
+            try {
+                NotificacionesRepository.eliminarTodasLasNotificaciones()
+                mostrarDialogoEliminarTodas = false
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(getString(Res.string.notificaciones_todas_eliminadas))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                mostrarDialogoEliminarTodas = false
+                val mensaje = error.message?.takeIf(String::isNotBlank)
+                    ?: getString(Res.string.notificaciones_error_eliminar_todas)
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(mensaje)
+            } finally {
+                eliminandoTodas = false
             }
         }
     }
